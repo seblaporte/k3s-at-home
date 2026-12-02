@@ -1,0 +1,58 @@
+---
+# Telegraf : état de la connexion MQTT de Frigate, pour FrigateMqttDisconnected (homelab#77).
+#   frigate/available (retenu, LWT « offline ») → frigate_mqtt_available_online (1/0)
+#   frigate/stats (toutes les 60 s)             → frigate_mqtt_stats_service_last_updated
+# Substitution Flux désactivée : ${MQTT_PASSWORD} est lu par Telegraf dans son environnement.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: frigate-mqtt-monitor
+  namespace: frigate
+  annotations:
+    kustomize.toolkit.fluxcd.io/substitute: disabled
+data:
+  telegraf.conf: |
+    [agent]
+      interval = "30s"
+      flush_interval = "30s"
+      omit_hostname = true
+
+    [[inputs.mqtt_consumer]]
+      servers = ["ssl://mosquitto-secure.mosquitto.svc.cluster.local:8883"]
+      topics = ["frigate/available"]
+      qos = 0
+      username = "frigate-monitor"
+      password = "${MQTT_PASSWORD}"
+      # Le certificat est émis pour le nom public du broker, pas pour le Service interne.
+      insecure_skip_verify = true
+      name_override = "frigate_mqtt_available"
+      data_format = "value"
+      data_type = "string"
+
+    [[inputs.mqtt_consumer]]
+      servers = ["ssl://mosquitto-secure.mosquitto.svc.cluster.local:8883"]
+      topics = ["frigate/stats"]
+      qos = 0
+      username = "frigate-monitor"
+      password = "${MQTT_PASSWORD}"
+      insecure_skip_verify = true
+      name_override = "frigate_mqtt_stats"
+      data_format = "json"
+      fieldinclude = ["service_last_updated"]
+
+    [[processors.enum]]
+      namepass = ["frigate_mqtt_available"]
+      [[processors.enum.mapping]]
+        field = "value"
+        dest = "online"
+        default = 0
+        [processors.enum.mapping.value_mappings]
+          online = 1
+
+    [[outputs.prometheus_client]]
+      listen = ":9273"
+      metric_version = 2
+      # Garder la dernière valeur : frigate/available n'est publié qu'aux changements d'état.
+      expiration_interval = "0s"
+      fieldexclude = ["value"]
+      collectors_exclude = ["gocollector", "process"]

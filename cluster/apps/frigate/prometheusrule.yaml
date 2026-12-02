@@ -1,0 +1,146 @@
+---
+# Supervision du Mac mini et de Frigate (homelab#77), notifiée sur Telegram.
+# Les noms de caméras viennent du label camera_name : aucun ici (repo public).
+# Si le Mac est injoignable, seule MacMiniDown part : les autres alertes l'excluent.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: frigate
+  namespace: frigate
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: frigate
+      rules:
+        - alert: MacMiniDown
+          expr: up{job="macmini-node"} == 0 or absent(up{job="macmini-node"})
+          for: 3m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Mac mini injoignable"
+            description: >-
+              node_exporter du Mac mini ne répond plus depuis 3 minutes : Frigate, son détecteur et
+              les notifications de sécurité sont probablement arrêtés.
+
+        - alert: FrigateDown
+          expr: >-
+            (probe_success{check="frigate"} == 0 or absent(probe_success{check="frigate"}))
+            unless on() (up{job="macmini-node"} == 0)
+          for: 3m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Frigate ne répond plus"
+            description: >-
+              L'interface HTTPS de Frigate (port 8971) ne répond plus depuis 3 minutes alors que le
+              Mac mini répond : VM Colima ou conteneur arrêté. Plus de détection ni de notification.
+
+        - alert: FrigateMetricsDown
+          expr: >-
+            (up{job="frigate"} == 0 or absent(up{job="frigate"}))
+            unless on() (up{job="macmini-node"} == 0 or probe_success{check="frigate"} == 0)
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Métriques de Frigate indisponibles"
+            description: >-
+              Frigate répond mais /api/metrics (port 9712, conteneur frigate-metrics) ne remonte plus :
+              les alertes caméras, détecteur et disque sont aveugles.
+
+        - alert: FrigateCameraOffline
+          expr: frigate_camera_fps == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Caméra {{ $labels.camera_name }} sans image"
+            description: >-
+              Frigate ne reçoit plus d'image de la caméra {{ $labels.camera_name }} depuis 2 minutes
+              (caméra, NVR ou réseau).
+
+        - alert: FrigateDetectorDown
+          expr: >-
+            frigate_launchd_running{daemon="detector"} == 0
+            or (frigate_detection_start > 0 and time() - frigate_detection_start > 30)
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Détecteur de Frigate arrêté ou bloqué"
+            description: >-
+              Le détecteur Apple Silicon ne tourne plus ou une détection est bloquée depuis plus de
+              30 s : les caméras tournent mais aucune personne n'est détectée.
+
+        - alert: FrigateDetectorSlow
+          expr: frigate_detector_inference_speed_seconds > 0.1
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Détecteur de Frigate lent"
+            description: >-
+              Inférence à {{ $value | humanizeDuration }} depuis 15 minutes (détecteur {{ $labels.name }}) :
+              des détections peuvent être manquées.
+
+        - alert: FrigateDiskAlmostFull
+          expr: >-
+            frigate_storage_used_bytes{storage=~"/media/frigate.*"}
+              / frigate_storage_total_bytes{storage=~"/media/frigate.*"} > 0.85
+            or
+            1 - node_filesystem_avail_bytes{job="macmini-node", mountpoint="/System/Volumes/Data"}
+              / node_filesystem_size_bytes{job="macmini-node", mountpoint="/System/Volumes/Data"} > 0.85
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Disque du Mac mini presque plein"
+            description: >-
+              Le disque des données de Frigate est occupé à plus de 85 % ({{ $value | humanizePercentage }}).
+
+        - alert: FrigateGitOpsFailing
+          expr: >-
+            frigate_sync_rejected == 1
+            or max without (result) (frigate_sync_result{result=~"invalid|models_rejected|rolled_back|rollback_failed|error"}) == 1
+            or time() - frigate_sync_last_success_timestamp_seconds > 900
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Déploiement de frigate-config en échec"
+            description: >-
+              frigate-sync a refusé une version, est revenu en arrière ou n'a plus réussi de cycle depuis
+              15 minutes. Voir /Library/Logs/frigate/sync.log sur le Mac mini.
+
+        - alert: FrigateGitOpsNoData
+          expr: >-
+            (time() - frigate_sync_last_run_timestamp_seconds > 300 or absent(frigate_sync_last_run_timestamp_seconds))
+            unless on() (up{job="macmini-node"} == 0)
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "frigate-sync ne tourne plus"
+            description: >-
+              Aucun cycle de frigate-sync depuis plus de 5 minutes : les merges de frigate-config
+              ne sont plus déployés.
+
+        - alert: FrigateMqttDisconnected
+          expr: >-
+            (
+              frigate_mqtt_available_online == 0
+              or time() - frigate_mqtt_stats_service_last_updated > 300
+              or absent(frigate_mqtt_stats_service_last_updated)
+            )
+            unless on() (up{job="macmini-node"} == 0 or probe_success{check="frigate"} == 0)
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Frigate déconnecté de MQTT"
+            description: >-
+              Frigate est indisponible sur MQTT (frigate/available) ou ne publie plus frigate/stats
+              depuis 5 minutes : les images restent visibles dans HA, mais plus aucune détection
+              n'arrive et les notifications de sécurité sont muettes.

@@ -43,7 +43,13 @@ spec:
             command:
               - /bin/sh
               - -c
-              - "mosquitto_passwd -c -b /mosquitto/passwd/passwd $MQTT_USERNAME $MQTT_PASSWORD && chmod 640 /mosquitto/passwd/passwd"
+              - |
+                set -e
+                mosquitto_passwd -c -b /mosquitto/passwd/passwd "$MQTT_USERNAME" "$MQTT_PASSWORD"
+                mosquitto_passwd -b /mosquitto/passwd/passwd frigate-monitor "$FRIGATE_MONITOR_PASSWORD"
+                printf 'user %s\ntopic readwrite #\ntopic readwrite $SYS/#\n\nuser frigate-monitor\ntopic read frigate/available\ntopic read frigate/stats\n' \
+                  "$MQTT_USERNAME" > /mosquitto/passwd/acl
+                chmod 640 /mosquitto/passwd/passwd /mosquitto/passwd/acl
             env:
               MQTT_USERNAME:
                 secretKeyRef:
@@ -53,6 +59,10 @@ spec:
                 secretKeyRef:
                   name: mosquitto-secure-secrets
                   key: MQTT_PASSWORD
+              FRIGATE_MONITOR_PASSWORD:
+                secretKeyRef:
+                  name: mosquitto-secure-secrets
+                  key: FRIGATE_MONITOR_PASSWORD
 
         containers:
           main:

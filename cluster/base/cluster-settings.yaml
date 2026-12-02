@@ -7,6 +7,8 @@ metadata:
 data:
   NAS_ADDR: 192.168.1.10
   NVR_ADDR: 192.168.5.10
+  # Mac mini, hors cluster : Frigate et son détecteur (repo frigate-config)
+  MACMINI_ADDR: 192.168.1.90
   METALLB_LB_RANGE: 192.168.1.20-192.168.1.40
   SVC_INFLUXDB_HOME_ASSISTANT_ADDR: 192.168.1.20
   SVC_MOSQUITTO_ADDR: 192.168.1.21

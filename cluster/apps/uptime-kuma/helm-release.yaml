@@ -15,6 +15,17 @@ spec:
         name: bjw-s-helm-charts
         namespace: flux-system
       interval: 15m
+  valuesFrom:
+    - kind: Secret
+      name: uptime-kuma-external-values
+      valuesKey: ADMIN_EMAIL
+      targetPath: controllers.main.containers.main.env.ADMIN_EMAIL
+      literal: true
+    - kind: Secret
+      name: uptime-kuma-external-values
+      valuesKey: ADMIN_PASSWORD
+      targetPath: controllers.main.containers.main.env.ADMIN_PASSWORD
+      literal: true
   values:
     controllers:
       main:
@@ -24,9 +35,7 @@ spec:
               repository: louislam/uptime-kuma
               tag: "2.5.5"
               pullPolicy: IfNotPresent
-            env:
-              ADMIN_EMAIL: ${SECRET_UPTIME_KUMA_ADMIN_EMAIL}
-              ADMIN_PASSWORD: ${SECRET_UPTIME_KUMA_ADMIN_PASSWORD}
+            env: {} # values set by valuesFrom (uptime-kuma-external-values)
             resources:
               requests:
                 memory: 128Mi

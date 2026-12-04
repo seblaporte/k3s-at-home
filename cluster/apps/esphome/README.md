@@ -5,9 +5,10 @@ Configurations ESPHome de la maison, source de vérité du tableau de bord ESPHo
 
 - `devices/` : une configuration par appareil.
 - `components/` : composants ESPHome locaux.
-- `secret.sops.yaml` : le `secrets.yaml` d'ESPHome (Wi-Fi, clés API, mots de passe OTA, adresses
-  MAC) chiffré avec SOPS, mêmes clés PGP que le reste du dépôt. Les configurations ne contiennent
-  que des références `!secret <nom>`.
+- `external-secret.yaml` : le `secrets.yaml` d'ESPHome, reconstruit par External Secrets à partir
+  d'une entrée Bitwarden par valeur (`esphome-<clé>` pour les vrais secrets, `esphome-label-<clé>`
+  pour les libellés d'équipements tenus hors du dépôt public). Les configurations ne contiennent que
+  des références `!secret <nom>`.
 - `kustomization.yaml` : **généré** par `task esphome:kustomization` (kustomize ne sait pas lister
   un dossier). La CI vérifie qu'il est à jour.
 
@@ -25,7 +26,7 @@ Configurations ESPHome de la maison, source de vérité du tableau de bord ESPHo
 
 ```bash
 task --list | grep esphome
-task esphome:validate                  # tous les appareils ; DUMMY=1 sans clé PGP
+task esphome:validate                  # tous les appareils ; DUMMY=1 sans accès au cluster
 task esphome:compile DEVICE=veilleuse-etoile
 task esphome:run DEVICE=veilleuse-etoile IP=192.168.1.43   # compile + OTA
 task esphome:logs DEVICE=veilleuse-etoile IP=192.168.1.43
@@ -35,11 +36,15 @@ task esphome:dashboard                 # http://localhost:6052, lecture seule co
 
 ## Secrets
 
-- **Git** : `secret.sops.yaml` est un Secret Kubernetes dont `stringData."secrets.yaml"` est
-  chiffré. Modifier : `sops cluster/apps/esphome/secret.sops.yaml`.
-- **Mac** : `task esphome:secrets` le déchiffre en `secrets.yaml` (ignoré par Git, mode 600) avec ta
-  clé PGP ; les autres tâches le font automatiquement.
-- **Cluster** : Flux le déchiffre avec le secret `sops-gpg` et le projette dans `/config`.
+- **Bitwarden** : une entrée par valeur (projet `homelab`) : `esphome-<clé>` (Wi-Fi, clés API,
+  mots de passe OTA, MAC) et `esphome-label-<clé>` (libellés des circuits, entrées et relais).
+  Modifier une valeur : l'éditer dans Bitwarden ; ESO met à jour le Secret `esphome-secrets` dans l'heure
+  (ou tout de suite : `kubectl annotate externalsecret esphome-secrets -n esphome force-sync=$(date +%s) --overwrite`).
+  Ajouter une clé : créer l'entrée dans Bitwarden, puis l'ajouter au bloc `data` et au template de
+  `external-secret.yaml` (le nom de clé `<clé>` devient `esphome-<clé>` avec `_` remplacé par `-`).
+- **Mac** : `task esphome:secrets` le récupère depuis le Secret du cluster en `secrets.yaml` (ignoré
+  par Git, mode 600) ; les autres tâches le font automatiquement.
+- **Cluster** : ESO crée le Secret `esphome-secrets`, projeté dans `/config`.
 - **CI** : aucune clé ; `scripts/dummy-secrets.py` génère des valeurs factices pour valider et
   compiler.
 

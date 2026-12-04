@@ -44,7 +44,47 @@ wifi:
 
 captive_portal:
 
+globals:
+  # Dernier changement du voyant de l'entrée 1 (millis)
+  - id: input_1_last_change
+    type: uint32_t
+    initial_value: "0"
+  # Dernier état stable de l'entrée 1 : 0 inconnu, 1 fermé, 2 ouvert.
+  # Non restauré : après un redémarrage en plein mouvement, le sens est inconnu.
+  - id: input_1_rest
+    type: int
+    restore_value: false
+    initial_value: "0"
+
 interval:
+  # État de l'entrée 1 d'après le voyant :
+  # - éteint depuis 5 s → closed ; allumé fixe depuis 3 s → open ;
+  # - sinon il clignote : opening depuis closed, closing depuis open,
+  #   unknown si aucun état stable n'a encore été vu.
+  # Le sens est recalculé à chaque état stable : une erreur (inversion en
+  # cours de route) ne dure jamais plus d'un mouvement.
+  - interval: 250ms
+    then:
+      - lambda: |-
+          const uint32_t since = millis() - id(input_1_last_change);
+          const bool lit = id(input_1_lamp).state;
+          std::string s;
+          if (!lit && since >= 5000) {
+            id(input_1_rest) = 1;
+            s = "closed";
+          } else if (lit && since >= 3000) {
+            id(input_1_rest) = 2;
+            s = "open";
+          } else if (id(input_1_rest) == 1) {
+            s = "opening";
+          } else if (id(input_1_rest) == 2) {
+            s = "closing";
+          } else {
+            s = "unknown";
+          }
+          if (!id(input_1_motion).has_state() || id(input_1_motion).state != s) {
+            id(input_1_motion).publish_state(s);
+          }
   - interval: 5min
     then:
       - if:
@@ -88,9 +128,11 @@ switch:
       - switch.turn_off: relay_2
 
 binary_sensor:
-  # ──────────────────
-  # Entrée 1 (contact)
-  # ──────────────────
+  # ─────────────────────────────────────────────────────────────────────
+  # Entrée 1 (voyant) : allumé fixe = ouvert, clignotant = en mouvement,
+  # éteint = fermé. Le signal est alternatif (50 Hz) : sans lissage, les
+  # creux de 10 ms remettent à zéro le délai d'allumage.
+  # ─────────────────────────────────────────────────────────────────────
   - platform: gpio
     name: "${input_1_name}"
     device_class: opening
@@ -98,9 +140,29 @@ binary_sensor:
       number: GPIO27
       mode: INPUT
       inverted: true
+      allow_other_uses: true
     filters:
+      - delayed_off: 100ms # comble les creux de l'alternatif
+      - delayed_on: 200ms # rejette un parasite isolé
+      - delayed_off: 5s # comble les phases éteintes du clignotement
+  # Même voyant sans le délai de 5 s : voit le clignotement
+  - platform: gpio
+    id: input_1_lamp
+    internal: true
+    pin:
+      number: GPIO27
+      mode: INPUT
+      inverted: true
+      allow_other_uses: true
+    filters:
+      - delayed_off: 100ms
       - delayed_on: 200ms
-      - delayed_off: 5s
+    on_state:
+      - lambda: |-
+          const uint32_t now = millis();
+          ESP_LOGD("input_1", "voyant %s après %u ms", x ? "allumé" : "éteint",
+                   (unsigned) (now - id(input_1_last_change)));
+          id(input_1_last_change) = now;
   # ─────────────────
   # Entrée 2 (bouton)
   # ─────────────────
@@ -132,6 +194,11 @@ sensor:
     name: "Uptime Home bridge"
 
 text_sensor:
+  # open, opening, closing, closed ou unknown (voir interval)
+  - platform: template
+    id: input_1_motion
+    name: "État ${input_1_name}"
+    update_interval: never
   - platform: wifi_info
     ip_address:
       name: "IP Home bridge"

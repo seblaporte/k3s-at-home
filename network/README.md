@@ -18,7 +18,7 @@ Schémas du réseau (câblage, VLAN, affectation Wi-Fi, DNS, matrice du pare-feu
 | `unifi/unifi.py`                        | Contrôleur UniFi : réseaux, profil RADIUS, MAC Auth, VLAN des SSID |
 | `switch-checklist.md`                   | Switch D-Link, configuration manuelle guidée                       |
 | `integrations.md`                       | Intégrations (Home Assistant, go2rtc, Frigate…) à mettre à jour    |
-| `cluster/apps/networking/radius-probe/` | Sonde du port RADIUS (CronJob + alerte), à activer à l'étape 4.5   |
+| `cluster/apps/networking/radius-probe/` | Sonde du port RADIUS (CronJob + alerte)                            |
 
 ## Prérequis
 
@@ -63,7 +63,7 @@ DEVICES=network/devices.example.yaml DEVICES_PLAIN=1 network/openwrt/vlan.sh pla
 | 4.4   | UniFi : réseaux VLAN 4–7                                   | `network/unifi/unifi.py networks --apply`                  |
 | 4.5   | Profil RADIUS conforme                                     | `network/unifi/unifi.py radius-profile --apply`            |
 | 4.5   | FreeRADIUS démarré, aucune MAC déplacée (`radius: false`)  | `task network:apply STEP=radius`                           |
-| 4.5   | Sonde RADIUS : `secret.sops.yaml`, puis ajout à Flux       | voir « Sonde RADIUS » ci-dessous                           |
+| 4.5   | Sonde RADIUS : entrée Bitwarden, branchée à la fusion      | voir « Sonde RADIUS » ci-dessous                           |
 | 4.5   | MAC Auth, SSID par SSID (sans effet : MAC inconnues)       | `network/unifi/unifi.py mac-auth "<SSID>" on --apply`      |
 | 4.6   | Déplacer un appareil : `radius: true`, puis                | `task network:apply STEP=radius` + `unifi.py kick <MAC>`   |
 | 4.6   | Appareil filaire                                           | `switch-checklist.md`, étape 4.6                           |
@@ -134,13 +134,9 @@ Appareil filaire : port du switch (`switch-checklist.md`), pas de RADIUS.
 
 `cluster/apps/networking/radius-probe/` envoie toutes les 5 minutes une requête MAC
 Auth (MAC de documentation) au routeur ; l'alerte `RadiusDown` se déclenche après
-15 minutes sans réponse. Elle n'est **pas encore référencée** dans
-`cluster/apps/networking/kustomization.yaml` (FreeRADIUS est arrêté). À l'étape 4.5 :
-
-1. créer `cluster/apps/networking/radius-probe/secret.sops.yaml` : Secret
-   `radius-probe` (namespace `networking`), clé `RADIUS_SECRET` = secret du trousseau
-   `openwrt-radius`, puis `sops -e -i` ;
-2. ajouter `- radius-probe` dans `cluster/apps/networking/kustomization.yaml`.
+15 minutes sans réponse. Le secret partagé vient de Bitwarden : ExternalSecret
+`radius-probe` (clé `RADIUS_SECRET`), entrée `radius-probe-radius-secret`, même valeur
+que l'entrée `openwrt-radius` du trousseau macOS.
 
 Le pod sort avec l'IP de son nœud (`192.168.1.10x`), couverte par le client
 FreeRADIUS `unifi-aps` (`192.168.1.0/24`).

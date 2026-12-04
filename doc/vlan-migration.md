@@ -376,8 +376,8 @@ Précisions apportées en phase 3 (`network/plan.yaml`) :
    VLAN 5 ne contient plus que le NVR, isolé des objets cloud. **Étape 7 faite** :
    SSID IoT en VLAN 6 et SSID principal en VLAN 3 par défaut (entrées RADIUS gardées).
    Reste : car (bloqué, voir « Questions ouvertes »), puis nettoyage (phase 6). Procédure et
-   pièges : `network/README.md`. Sonde RADIUS : à brancher à la fusion dans `main`
-   (créer `radius-probe/secret.sops.yaml`).
+   pièges : `network/README.md`. Sonde RADIUS : branchée à la fusion dans `main`
+   (secret dans Bitwarden, entrée `radius-probe-radius-secret`).
    1. routeur : port de secours `eth2` ;
    2. routeur : VLAN 4 à 7, zones, DHCP, réservations, zone du VLAN 3 (sans effet, aucun
       client) ;

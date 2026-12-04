@@ -114,6 +114,10 @@ defaultPodOptions:
 6. Add the app kustomization to `cluster/apps/kustomization.yaml`
 7. If the app is protected by Authelia (`networking-forwardauth-authelia` middleware), add an `access_control` rule for `<app>.${SECRET_APEX_DOMAIN}` in `cluster/apps/networking/authelia/configmap.yaml` — Reloader restarts Authelia automatically. Also add `<app>.${SECRET_APEX_DOMAIN}` to the `whitelist-authelia-401.yaml` host list in `cluster/apps/networking/crowdsec/helm-release.yaml`, otherwise expired sessions on that app (401s) can get your own IP banned by CrowdSec. Authelia secrets (JWT/session/storage keys, `users_database.yml`) live in `cluster/apps/networking/authelia/secret.sops.yaml`.
 
+## Tailscale (private access)
+
+The Tailscale operator (`cluster/apps/tailscale`, OAuth client from the ExternalSecret `operator-oauth`) exposes services on the tailnet without Cloudflare nor any router port. To expose an app, add a `tailscale-ingress.yaml` (Ingress of class `tailscale`, `tls.hosts` = MagicDNS name) next to its HelmRelease: see `doc/tailscale.md` and `cluster/apps/navidrome/tailscale-ingress.yaml`. Authelia is not in that path. Home Assistant is deliberately not exposed on Tailscale.
+
 ## Grafana Dashboards
 
 Grafana (`monitoring` namespace) is stateless: datasources and dashboards come from ConfigMaps, picked up by the Grafana sidecar (label `grafana_dashboard` / `grafana_datasource`).

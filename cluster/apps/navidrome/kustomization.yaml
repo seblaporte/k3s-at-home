@@ -6,4 +6,5 @@ resources:
   - namespace.yaml
   - helm-release.yaml
   - probe.yaml
+  - tailscale-ingress.yaml
   - replicationsource.yaml

@@ -28,8 +28,8 @@ Configurations ESPHome de la maison, source de vérité du tableau de bord ESPHo
 task --list | grep esphome
 task esphome:validate                  # tous les appareils ; DUMMY=1 sans accès au cluster
 task esphome:compile DEVICE=veilleuse-etoile
-task esphome:run DEVICE=veilleuse-etoile IP=192.168.1.43   # compile + OTA
-task esphome:logs DEVICE=veilleuse-etoile IP=192.168.1.43
+task esphome:run DEVICE=veilleuse-etoile IP=192.168.6.43   # compile + OTA
+task esphome:logs DEVICE=veilleuse-etoile IP=192.168.6.43
 task esphome:flash-usb DEVICE=… PORT=/dev/cu.usbserial-…   # 1er flash (esptool hors Docker)
 task esphome:dashboard                 # http://localhost:6052, lecture seule comme sur k3s
 ```

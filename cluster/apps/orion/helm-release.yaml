@@ -34,7 +34,7 @@ spec:
           main:
             image:
               repository: ghcr.io/seblaporte/orion
-              tag: "sha-bc8b27d"
+              tag: "sha-56ca656"
               pullPolicy: IfNotPresent
             resources:
               requests:

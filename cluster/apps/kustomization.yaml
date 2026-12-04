@@ -45,3 +45,4 @@ resources:
   - kitchenvault/production
   - kitchenvault/dev
   - go2rtc
+  - frigate

@@ -1,0 +1,82 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: frigate-mqtt-monitor
+  namespace: frigate
+spec:
+  interval: 5m
+  chart:
+    spec:
+      chart: app-template
+      version: 2.2.0
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s-helm-charts
+        namespace: flux-system
+      interval: 15m
+  values:
+    defaultPodOptions:
+      annotations:
+        reloader.stakater.com/auto: "true"
+      securityContext:
+        runAsUser: 65534
+        runAsGroup: 65534
+        runAsNonRoot: true
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/master
+                    operator: NotIn
+                    values:
+                      - "true"
+    controllers:
+      main:
+        containers:
+          main:
+            image:
+              repository: docker.io/library/telegraf
+              tag: 1.39.3-alpine@sha256:1d2c91ae422e3c739b34437467b70648ea9f6c1a4da4f3bd0c30197e8bb751a9
+              pullPolicy: IfNotPresent
+            command: ["telegraf", "--config", "/etc/telegraf/telegraf.conf"]
+            env:
+              MQTT_PASSWORD:
+                secretKeyRef:
+                  name: frigate-mqtt-monitor
+                  key: MQTT_PASSWORD
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 96Mi
+    service:
+      main:
+        controller: main
+        ports:
+          http:
+            port: 9273
+    serviceMonitor:
+      main:
+        enabled: true
+        endpoints:
+          - port: http
+            scheme: http
+            path: /metrics
+            interval: 30s
+    persistence:
+      config:
+        enabled: true
+        type: configMap
+        name: frigate-mqtt-monitor
+        globalMounts:
+          - path: /etc/telegraf/telegraf.conf
+            subPath: telegraf.conf
+            readOnly: true

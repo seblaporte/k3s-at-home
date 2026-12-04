@@ -28,6 +28,7 @@ resources:
   - scrypted
   - lidarr
   - navidrome
+  - tailscale
   - flaresolverr
   - uptime-kuma
   - minio

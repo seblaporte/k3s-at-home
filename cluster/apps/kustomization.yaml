@@ -8,6 +8,7 @@ resources:
   - tydom2mqtt
   - home-assistant
   - home-assistant-docs
+  - homelab-docs
   - unifi
   - teslamate
   - esphome

@@ -61,6 +61,9 @@ spec:
               expression:
                 - >-
                   evt.Meta.http_status == '401' && evt.Meta.target_fqdn in [
+                  'docs-ha.${SECRET_APEX_DOMAIN}',
+                  'docs-homelab.${SECRET_APEX_DOMAIN}',
+                  'docs-maison.${SECRET_APEX_DOMAIN}',
                   'esphome.${SECRET_APEX_DOMAIN}',
                   'go2rtc.${SECRET_APEX_DOMAIN}',
                   'grafana.${SECRET_APEX_DOMAIN}',

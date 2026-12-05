@@ -1,0 +1,18 @@
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: homelab-docs
+  namespace: homelab-docs
+spec:
+  interval: 60s
+  scrapeTimeout: 15s
+  module: http_app
+  prober:
+    url: blackbox-exporter.monitoring.svc.cluster.local:9115
+  targets:
+    staticConfig:
+      labels:
+        check: web-app
+      static:
+        - http://homelab-docs.homelab-docs.svc.cluster.local:8080/

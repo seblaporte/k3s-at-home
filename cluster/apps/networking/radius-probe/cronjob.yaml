@@ -36,7 +36,7 @@ spec:
             runAsGroup: 65534
           containers:
             - name: radclient
-              image: freeradius/freeradius-server:3.2.8-alpine
+              image: freeradius/freeradius-server:3.2.11-alpine
               imagePullPolicy: IfNotPresent
               env:
                 - name: RADIUS_SECRET

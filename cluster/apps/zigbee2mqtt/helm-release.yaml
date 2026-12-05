@@ -39,7 +39,7 @@ spec:
           main:
             image:
               repository: koenkk/zigbee2mqtt
-              tag: 2.14.3
+              tag: 2.14.4
               pullPolicy: IfNotPresent
             env:
               TZ: Europe/Paris

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pilote la migration VLAN du routeur OpenWRT depuis le Mac (voir network/README.md).
+# Pilote la configuration VLAN du routeur OpenWRT depuis le Mac (voir network/README.md).
 #
 #   vlan.sh steps               liste des étapes
 #   vlan.sh show   <étape>      script généré (contient les MAC : ne pas coller ailleurs)

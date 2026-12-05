@@ -1,7 +1,7 @@
 ---
 version: "3"
 
-# Migration VLAN du routeur OpenWRT (network/README.md). STEP=<étape>, voir task network:steps
+# Configuration VLAN du routeur OpenWRT (network/README.md). STEP=<étape>, voir task network:steps
 
 vars:
   VLAN: "{{.PROJECT_DIR}}/network/openwrt/vlan.sh"

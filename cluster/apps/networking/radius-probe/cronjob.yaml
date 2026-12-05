@@ -1,5 +1,5 @@
 ---
-# Sonde FreeRADIUS du routeur (migration VLAN, doc/vlan-migration.md).
+# Sonde FreeRADIUS du routeur (MAC Auth des SSID UniFi, voir network/README.md).
 # Envoie une requête MAC Auth comme les bornes UniFi, pour une MAC de documentation
 # (RFC 7042) : FreeRADIUS doit répondre Access-Accept (règle DEFAULT). Un échec signifie
 # que les appareils ne peuvent plus se connecter aux SSID en « RADIUS MAC Authentication ».

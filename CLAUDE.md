@@ -1,205 +1,166 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Rules for Claude Code when changing this repository. Claude always runs from the hub repository
+`seblaporte/homelab`, where this repo is cloned under `repos/k3s-at-home`. Explanations (why, how it
+works, recipes) live in the hub documentation site, `docs/src/content/docs/` of the hub: paths below
+are relative to that directory. Read the relevant page before a non-trivial change.
 
-## Repository Overview
+| Topic | Hub page |
+| --- | --- |
+| Flux layers, substitutions, bootstrap | `cluster/flux.md` |
+| Components and versions | `cluster/composants.md` |
+| Manifest conventions, Ingress, Probe, Renovate | `cluster/conventions.md` |
+| Storage classes | `cluster/stockage.md` |
+| Traefik, Authelia, CrowdSec, Cloudflare Tunnel, Tailscale | `cluster/exposition.md` |
+| Secrets (Bitwarden, External Secrets, remaining SOPS files) | `cluster/secrets.md` |
+| What the `claude-agent` account can do | `cluster/acces-claude.md` |
+| Add an app, expose it, add a secret, add a Grafana dashboard | `recettes/cluster-*.md` |
+| Network tooling (`network/`) | `reseau/outillage.md`, `reseau/pieges.md` |
+| ESPHome, Home Assistant, Zigbee2MQTT, Mosquitto | `applications/*.md` |
+| Monitoring, alerts, backups, updates | `exploitation/*.md` |
 
-This is a GitOps-driven Kubernetes homelab running on k3s (Raspberry Pi nodes), managed by Flux CD. All cluster state is declarative and lives in Git. Secrets are encrypted with SOPS/GnuPG.
-
-## Required CLI Tools
-
-`kubectl`, `flux`, `sops`, `gnupg`, `task`, `kustomize`, `helm`, `direnv`, `pre-commit`, `yamllint`, `prettier`
-
-Run `direnv allow` once to load `KUBECONFIG` from `.envrc`.
-
-## Common Commands
+## Commands
 
 ```bash
-# Linting
-task lint:all          # Run all linters (YAML, Markdown, formatting)
-task lint:yaml         # YAML only
-task lint:markdown     # Markdown only
-task format:all        # Auto-format YAML and Markdown with Prettier
-
-# Flux
-task flux:sync         # Trigger Flux reconciliation
-
-# Pre-commit
-task pre-commit:run    # Run pre-commit hooks manually
-task pre-commit:update # Update hook versions
+task lint:yaml                        # yamllint, repo config
+task lint:markdown                    # markdownlint, repo config
+task format:all                       # Prettier
+pre-commit run --files <files>        # yamllint, gitleaks, kubeconform...
+kubectl kustomize cluster/apps/<app>  # render an app before committing
 ```
 
-## Repository Structure
+Render `core` without substitution (`claude-agent` cannot read the `cluster-secrets` Secret):
+`flux build ks core --path ./cluster/core --kustomization-file ./cluster/base/core.yaml --dry-run`.
 
-```
-cluster/
-├── base/
-│   ├── flux-system/       # Flux bootstrap (GitRepository, Kustomizations, HelmRepositories)
-│   ├── cluster-settings.yaml  # ConfigMap: IP addresses, NAS addr, MetalLB pool
-│   └── cluster-secrets.sops.yaml  # SOPS-encrypted: domain, credentials
-├── crds/                  # CRDs (cert-manager, traefik) — no pruning
-├── core/                  # Infrastructure (no pruning): metallb, cert-manager, monitoring, NFS
-└── apps/                  # Applications (pruning enabled): 43+ namespaced app deployments
-```
+After a merge: `flux get ks -A --status-selector ready=false`, `flux get hr -A --status-selector ready=false`,
+`kubectl get externalsecrets -A` (all `SecretSynced`).
 
-## Deployment Architecture
+## Public repository
 
-**Flux reconciliation order**: `flux-system` → `crds` → `core` → `apps`
+- Nothing that identifies the household: no domain (use `${SECRET_APEX_DOMAIN}`), no public IP, no
+  personal names, no MAC addresses, serial numbers, IQNs or disk UUIDs, no sensitive room or
+  equipment labels. Such values go through `cluster-secrets` (user), Bitwarden entries, or the private
+  repo home-assistant-config.
 
-Each layer depends on the previous. `core` and `crds` have pruning disabled (resources preserved even if removed from Git). `apps` has pruning enabled.
+## Adding or changing an application
 
-**Per-app structure** (typical):
-```
-cluster/apps/<namespace>/<appname>/
-├── kustomization.yaml   # Composes namespace.yaml + helm-release.yaml [+ secret.sops.yaml]
-├── namespace.yaml
-├── helm-release.yaml    # HelmRelease pointing to a chart repo
-└── secret.sops.yaml     # Optional SOPS-encrypted secret
-```
+1. One directory per app: `cluster/apps/<app>/` with `namespace.yaml`, `helm-release.yaml`,
+   `kustomization.yaml` listing every file. Network components are grouped in `cluster/apps/networking/`.
+   Add the app to `cluster/apps/kustomization.yaml`.
+2. Chart `app-template` **2.2.0** from HelmRepository `bjw-s-helm-charts`, same version for every app.
+   Other charts only for components that publish an official one (Traefik, CrowdSec, Tailscale...).
+3. **One HelmRelease per service** (`helm-release-backend.yaml`, `helm-release-postgres.yaml`...,
+   see `cluster/apps/kitchenvault/base`). Never several `controllers` in one HelmRelease.
+4. Pods never run on the master. Always include in `defaultPodOptions`:
 
-## Key Patterns
+   ```yaml
+   defaultPodOptions:
+     affinity:
+       nodeAffinity:
+         requiredDuringSchedulingIgnoredDuringExecution:
+           nodeSelectorTerms:
+             - matchExpressions:
+                 - key: node-role.kubernetes.io/master
+                   operator: NotIn
+                   values:
+                     - "true"
+   ```
 
-**Variable substitution**: Kustomizations inject `cluster-settings` ConfigMap and `cluster-secrets` Secret values using `${VAR_NAME}` syntax. Service IPs are defined in `cluster/base/cluster-settings.yaml` and referenced as `${SVC_APPNAME_ADDR}` in HelmRelease values.
+   Apps using hardware plugged into the gateway node: `nodeSelector` `nodetype: hardware-gateway` and a
+   toleration for the `hardware` `NoSchedule` taint.
+5. Pinned image `tag`, `requests` and `limits` on every container, explicit `storageClass`
+   (`nfs-client` for config and files, `synology-iscsi-storage` for databases and SQLite;
+   `synology-iscsi-storage-delete` is reserved for VolSync).
+6. LoadBalancer IP only for a service reached directly on the LAN (MQTT, DNS...): add
+   `SVC_<APP>_ADDR` to `cluster/base/cluster-settings.yaml` with a free IP of the MetalLB pool
+   `192.168.1.20-192.168.1.40`, then `loadBalancerIP: "${SVC_<APP>_ADDR}"`. Web apps go through Traefik
+   with a ClusterIP Service.
+7. Ingress: `ingressClassName: "traefik"` and exactly these annotations:
 
-**LoadBalancer IPs**: All user-facing services use MetalLB with fixed IPs from pool `192.168.1.20–192.168.1.40`. Always add new services to `cluster-settings.yaml` with a unique IP in that range.
+   | Annotation | Value |
+   | --- | --- |
+   | `traefik.ingress.kubernetes.io/router.entrypoints` | `"websecure"` |
+   | `traefik.ingress.kubernetes.io/router.middlewares` | `networking-forwardauth-authelia@kubernetescrd` |
+   | `cert-manager.io/cluster-issuer` | `"letsencrypt-production"` |
 
-**Helm charts**: Primary sources are `k8s-at-home`, `bjw-s` (app-template), `bitnami`, `jetstack`, and `traefik` repositories — all defined as `HelmRepository` objects in `cluster/base/flux-system/charts/`. Exact `sourceRef.name` values: `bjw-s-helm-charts` (app-template **v2.2.0** — current version across all apps), `bitnami-charts`.
+   Host `<app>.${SECRET_APEX_DOMAIN}`; never reuse the `secretName` of an existing certificate. Drop the
+   Authelia middleware only for an app with its own authentication.
+8. Protected by Authelia: add an `access_control` rule for `<app>.${SECRET_APEX_DOMAIN}` in
+   `cluster/apps/networking/authelia/configmap.yaml`, and add the host to `whitelist-authelia-401.yaml`
+   in `cluster/apps/networking/crowdsec/helm-release.yaml` (otherwise expired sessions get the user's
+   IP banned by CrowdSec).
+9. Web UI: add a `probe.yaml` (copy one from another app: `module: http_app`, label `check: web-app`,
+   target = in-cluster Service URL) and list it in `kustomization.yaml`.
+10. Tailscale access: `tailscale-ingress.yaml` (Ingress class `tailscale`), see
+    `cluster/apps/navidrome/tailscale-ingress.yaml`. Home Assistant is never exposed on Tailscale.
+11. Secrets: see below. List the Bitwarden entries to create in the PR description.
 
-**SOPS encryption**: Only `data` and `stringData` fields are encrypted (per `.sops.yaml`). Files containing secrets must be named `*.sops.yaml`. Never commit unencrypted secrets.
+## Secrets
 
-**Ingress vs LoadBalancer**: Services exposed via Traefik Ingress only need a ClusterIP service — no MetalLB IP required. MetalLB IPs are only for services needing direct LAN access (MQTT, databases on NAS, etc.). Traefik itself is at `192.168.1.25` and handles all ingress traffic.
+- **Claude never sees a secret value.** Never read a Kubernetes Secret, never run `sops`, never edit a
+  `*.sops.yaml` file (the hub `guard-secrets` hook blocks it). When a substitution variable is needed,
+  name the key and let the user edit `cluster/base/cluster-secrets.sops.yaml`.
+- New secrets go to Bitwarden Secrets Manager, synced by External Secrets. **No new `*.sops.yaml`.**
+  Only two SOPS files remain: `cluster/base/cluster-secrets.sops.yaml` (Flux substitution variables)
+  and `cluster/core/external-secrets/secret.sops.yaml` (ESO machine account token). Everything needed
+  to reach Bitwarden stays in SOPS.
+- Bitwarden entry names: `<app>-<key>`, lowercase with dashes, unique in the project. Claude writes the
+  ExternalSecret and gives the entry names; the user creates the values.
+- Per-app pattern: `cluster/apps/<app>/external-secret.yaml`, `ClusterSecretStore` `bitwarden`, one
+  `data` item per key with `remoteRef.key: <app>-<key>`. **Never `dataFrom.find`**: the provider ignores
+  the selector and returns every secret of the organization.
+- Never inline a secret in HelmRelease values: an ExternalSecret `<release>-external-values` builds the
+  values (Go template), its target Secret carries the label `reconcile.fluxcd.io/watch: Enabled`, and
+  the HelmRelease reads it with `valuesFrom` (`kind: Secret`, `valuesKey`, `targetPath`,
+  **`literal: true`**).
+- ExternalSecrets consumed by `core` components go in `cluster/secret-stores/core/`, never in
+  `cluster/core/` (the ESO webhook does not exist yet when `core` is first applied).
+- Force-sync one ExternalSecret at a time only (Bitwarden rate limit):
+  `kubectl annotate es <name> -n <ns> force-sync=$(date +%s) --overwrite`.
+- If a secret value ever reaches your output: stop, name the exposed keys (not the values) and
+  recommend rotating them.
 
-**Ingress annotations** (exact values to use):
+## Flux substitution
 
-```yaml
-ingressClassName: "traefik"
-annotations:
-  traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
-  traefik.ingress.kubernetes.io/router.middlewares: networking-forwardauth-authelia@kubernetescrd
-  cert-manager.io/cluster-issuer: "letsencrypt-production"  # or letsencrypt-staging for testing
-```
+- `core`, `secret-stores` and `apps` substitute `${VAR}` from `cluster-settings` and `cluster-secrets`
+  in the whole rendered YAML, JSON and ESPHome configs included. A missing variable becomes an empty
+  string, silently.
+- `crds` and `core` have `prune: false`: removing a file does not delete the object.
 
-**Certificates (DNS-01 by default)**: the ClusterIssuer `letsencrypt-production` solves ACME challenges with Cloudflare DNS-01 (token from the `cloudflare-token-secret` ExternalSecret), so renewals do not depend on port 80, the Cloudflare proxy or the router (HTTP-01 failed through the public IP: the router rejects the hairpin NAT with a 403). Keep `cert-manager.io/cluster-issuer: letsencrypt-production` on Ingresses. `letsencrypt-staging` stays on HTTP-01. The `CertificateExpiringSoon` and `CertificateNotReady` alerts watch all cert-manager certificates; the Cloudflare token is a single point of failure for renewals.
+## Grafana dashboards
 
-**Storage classes**:
+- Upstream JSON in `cluster/core/monitoring/dashboards/<folder>/` is **never edited by hand**. Change the
+  pinned revision in `.taskfiles/grafana.yml`, run `task grafana:fetch-dashboards`, review the diff.
+- A new dashboard is listed in a `configMapGenerator` of `cluster/core/monitoring/kustomization.yaml`
+  (label `grafana_dashboard: "1"`, annotation `grafana_folder`). A new `${DS_...}` placeholder is added
+  to `postBuild.substitute` in `cluster/base/core.yaml`.
+- A dashboard using native Grafana variables (`${datasource}`, `${__series.name}`...) and no `DS_*`
+  placeholder gets the annotation `kustomize.toolkit.fluxcd.io/substitute: disabled` on its ConfigMap.
 
-- `synology-iscsi-storage` — high-performance iSCSI on Synology NAS, use for databases
-- `nfs-client` — dynamic NFS provisioning, use for general config/media storage
+## ESPHome (`cluster/apps/esphome`)
 
-**Node affinity**: All app pods must exclude master nodes. Always include in `defaultPodOptions`:
+- Usage: `cluster/apps/esphome/README.md`. The dashboard is read-only; Flux never flashes a device.
+- `kustomization.yaml` is **generated**: run `task esphome:kustomization` after adding or removing a
+  device or component (CI fails if stale).
+- No secret and no identifying label in device files: `!secret <name>`, Bitwarden entry `esphome-<name>`
+  (`esphome-label-<name>` for household labels, used through `substitutions`), added to `data` and to
+  the template of `external-secret.yaml` (`_` becomes `-`). Neutral device names and `id`s.
+- Renaming a device recreates its Home Assistant entities.
+- `task esphome:secrets` needs to read a Secret, which `claude-agent` cannot: the PR CI validates and
+  compiles with dummy secrets.
 
-```yaml
-defaultPodOptions:
-  affinity:
-    nodeAffinity:
-      requiredDuringSchedulingIgnoredDuringExecution:
-        nodeSelectorTerms:
-          - matchExpressions:
-              - key: node-role.kubernetes.io/master
-                operator: NotIn
-                values:
-                  - "true"
-```
+## Home Assistant (`cluster/apps/home-assistant`)
 
-**Multi-service apps**: Create one HelmRelease file per service (e.g. `helm-release-backend.yaml`, `helm-release-frontend.yaml`, `helm-release-postgres.yaml`). Do not use multiple controllers in a single HelmRelease.
+- `/config` comes from the private repo home-assistant-config through git-sync; never edit it here.
+- Secrets: Bitwarden entries `home-assistant-<key>`, added to `data` and to the template of
+  `cluster/apps/home-assistant/external-secret.yaml`.
+- **NFS pitfall**: never replace `/config/secrets.yaml` with a rename (`mv`, editors saving through a
+  temp file): the bind mount of the Secret is lost. Write in place, or better leave it alone.
+- Test changes to `git-sync/deploy.sh` against a scratch repo and a fake API (`CONFIG`, `HA_URL`,
+  `HA_TOKEN_FILE`).
 
-## Adding a New Application
+## Network (`network/`)
 
-1. Create `cluster/apps/<namespace>/<app>/` directory
-2. Add `namespace.yaml`, `helm-release.yaml`, `kustomization.yaml`
-3. Use the chart `app-template` from HelmRepository `bjw-s-helm-charts`
-3. If the app needs a LoadBalancer IP, add `SVC_APPNAME_ADDR` to `cluster/base/cluster-settings.yaml`
-4. If the app needs secrets, create an `external-secret.yaml` (see *External Secrets* below) and list the Bitwarden keys to create in the PR description. `secret.sops.yaml` is legacy: don't add new ones
-5. If the app exposes a web UI, add a `probe.yaml` next to its HelmRelease (copy one from another app: `Probe` in the app namespace, `module: http_app`, `check: web-app` label, target = the in-cluster Service URL) and list it in `kustomization.yaml`. The `WebAppDown` alert fires when it fails.
-6. Add the app kustomization to `cluster/apps/kustomization.yaml`
-7. If the app is protected by Authelia (`networking-forwardauth-authelia` middleware), add an `access_control` rule for `<app>.${SECRET_APEX_DOMAIN}` in `cluster/apps/networking/authelia/configmap.yaml` — Reloader restarts Authelia automatically. Also add `<app>.${SECRET_APEX_DOMAIN}` to the `whitelist-authelia-401.yaml` host list in `cluster/apps/networking/crowdsec/helm-release.yaml`, otherwise expired sessions on that app (401s) can get your own IP banned by CrowdSec. Authelia secrets (JWT/session/storage keys, `users_database.yml`) live in `cluster/apps/networking/authelia/secret.sops.yaml`.
-
-## Tailscale (private access)
-
-The Tailscale operator (`cluster/apps/tailscale`, OAuth client from the ExternalSecret `operator-oauth`) exposes services on the tailnet without Cloudflare nor any router port. To expose an app, add a `tailscale-ingress.yaml` (Ingress of class `tailscale`, `tls.hosts` = MagicDNS name) next to its HelmRelease: see `doc/tailscale.md` and `cluster/apps/navidrome/tailscale-ingress.yaml`. Authelia is not in that path. Home Assistant is deliberately not exposed on Tailscale.
-
-## Grafana Dashboards
-
-Grafana (`monitoring` namespace) is stateless: datasources and dashboards come from ConfigMaps, picked up by the Grafana sidecar (label `grafana_dashboard` / `grafana_datasource`).
-
-- **Upstream dashboards** (grafana.com, Flux) are versioned **unmodified** in `cluster/core/monitoring/dashboards/<folder>/`. Never edit the JSON by hand.
-- **Source of truth for what is downloaded**: `.taskfiles/grafana.yml` (pinned grafana.com id + revision, or pinned commit for Flux). The cluster never runs it; Flux only deploys the JSON committed in Git.
-- **Update a dashboard**: change the revision in `.taskfiles/grafana.yml`, run `task grafana:fetch-dashboards`, review the JSON diff, commit.
-- **Add a dashboard**: add a `curl` line in the task, then list the file in a `configMapGenerator` of `cluster/core/monitoring/kustomization.yaml` (one ConfigMap per folder, with `grafana_dashboard: "1"` label and `grafana_folder` annotation).
-- **Datasource placeholders**: upstream JSON uses `${DS_PROMETHEUS}`-style names, resolved by `postBuild.substitute` in `cluster/base/core.yaml` (to the datasource uid, `prometheus` or `loki`). A new `${DS_...}` name must be added there.
-- **Flux substitution pitfall**: `core` runs variable substitution on the whole rendered YAML, JSON included. A dashboard containing `${...}` with a non-identifier (e.g. `${__series.name}`) breaks the build: check with `flux build kustomization core --dry-run` before committing. For dashboards that use native Grafana variables (`${datasource}`, `${__value.text}`...) and no `DS_*` placeholder, set the annotation `kustomize.toolkit.fluxcd.io/substitute: disabled` on their ConfigMap in the `configMapGenerator` (JSON stays unmodified).
-- **Datasources**: Loki is in `cluster/core/monitoring/grafana-datasources.yaml`; Prometheus comes from kube-prometheus-stack, which also generates the Kubernetes and Node Exporter dashboards as ConfigMaps.
-
-## External Secrets (Bitwarden Secrets Manager)
-
-New secrets are **not** stored in Git. Values live in Bitwarden Secrets Manager (cloud, EU region, one project for the homelab); External Secrets Operator syncs them into Kubernetes Secrets.
-
-- **Chain**: `ClusterSecretStore` `bitwarden` (`cluster/secret-stores/`, own Flux layer depending on `core`) → `bitwarden-sdk-server` (HTTPS, internal CA in `cluster/core/external-secrets/tls.yaml`) → Bitwarden cloud. **Bootstrap rule: everything needed to reach Bitwarden stays in SOPS, never in Bitwarden** — machine account token (`cluster/core/external-secrets/secret.sops.yaml`) and `SECRET_BITWARDEN_ORGANIZATION_ID` / `SECRET_BITWARDEN_PROJECT_ID` (`cluster/base/cluster-secrets.sops.yaml`). The only manual bootstrap step remains the `sops-gpg` key.
-- **Naming**: Bitwarden secret names are `<app>-<field>` (e.g. `mosquitto-password`) and must be unique in the project (the provider errors on duplicates). Reference them by name in `remoteRef.key`.
-- **Do not use `dataFrom.find`**: the provider ignores the selector and returns every secret of the organization.
-- **Per-app pattern** (`cluster/apps/<ns>/<app>/external-secret.yaml`, listed in its `kustomization.yaml`):
-
-```yaml
-apiVersion: external-secrets.io/v1
-kind: ExternalSecret
-metadata:
-  name: <app>-secrets
-  namespace: <ns>
-spec:
-  refreshInterval: 1h
-  secretStoreRef:
-    kind: ClusterSecretStore
-    name: bitwarden
-  target:
-    name: <app>-secrets
-  data:
-    - secretKey: PASSWORD
-      remoteRef:
-        key: <app>-password
-```
-
-- **Values in a HelmRelease**: never inline a secret. The `ExternalSecret` `<release>-external-values` builds each value (Go template, so a URL/DSN can embed a secret while other `${VARS}` stay Flux substitutions), and the HelmRelease reads it with `valuesFrom` (`kind: Secret`, `valuesKey`, `targetPath`, **`literal: true`** so commas or `=` in a password are not parsed by `--set`). `targetPath` overrides inline values; the target Secret carries `reconcile.fluxcd.io/watch: Enabled` so a value change triggers an upgrade.
-- **Secrets consumed by `core` components** (Grafana, Loki, cert-manager…): their `ExternalSecret` lives in `cluster/secret-stores/core/`, not in `core`, because the ESO webhook does not exist yet when `core` is first applied. `apps` depends on `secret-stores`.
-- **Agent workflow**: write the `ExternalSecret`, list the keys to create in Bitwarden in the PR description, let the user create the values. Check sync with `kubectl get externalsecret -A` (status only). Never read the resulting Kubernetes Secret.
-- **Migration**: existing `*.sops.yaml` stay valid; migrate an app to ESO when touching it.
-
-## Secrets Management (SOPS, legacy)
-
-Only two SOPS files remain: `cluster/base/cluster-secrets.sops.yaml` (Flux substitution
-variables) and `cluster/core/external-secrets/secret.sops.yaml` (the ESO machine account
-token). They are encrypted with the GnuPG keys of `.sops.yaml` (primary + backup).
-
-**Claude never runs `sops`** (the `guard-secrets` hook of the hub repo `seblaporte/homelab`
-blocks it): editing these files, or reading a value from them, is done by the user. When a
-change needs a new substitution variable, say which key to add and let the user run
-`sops cluster/base/cluster-secrets.sops.yaml`. New secrets go to Bitwarden (section above).
-
-If a decrypted value ever reaches your output, stop immediately, tell the user exactly which
-keys were exposed (not their values) and recommend rotating them.
-
-## ESPHome
-
-Device configs live in `cluster/apps/esphome/` (`devices/`, `components/`) next to the HelmRelease, and are the source of truth: the dashboard is read-only. Flux deploys them as ConfigMaps `esphome-devices` / `esphome-component-<name>` and the Secret `esphome-secrets` (an ESPHome `secrets.yaml`, rebuilt by ESO from one Bitwarden secret per value), projected into `/config` of the pod.
-
-- **Tooling**: `task esphome:validate|compile|run|logs|dashboard|secrets|kustomization` (see `cluster/apps/esphome/README.md`). It runs the same `esphome/esphome` tag as the HelmRelease in Docker.
-- **`kustomization.yaml` is generated** (`task esphome:kustomization`) — re-run it after adding/removing a device or component; CI fails if it is stale.
-- **No secret in device files**: use `!secret <name>`, create the Bitwarden secret `esphome-<name>` (or `esphome-label-<name>` for a household label) and add it to `data` and to the template of `cluster/apps/esphome/external-secret.yaml` (`_` becomes `-`). No personal names or identifiers (MAC, serial numbers) in this public repo: use neutral device names. Labels that reveal household equipment (gates, spa, alarm, energy circuits…) also go in the secret, through `substitutions` (`cir_1: !secret emporia_circuit_1`), with neutral `id`s and comments.
-- **Flux substitution**: the generated ConfigMaps carry `kustomize.toolkit.fluxcd.io/substitute: disabled`, because ESPHome's own `${...}` would otherwise be emptied by the `apps` postBuild (the Secret is written by ESO, Flux never sees its values).
-- Flux never flashes devices; installing firmware is a manual step (`task esphome:run`).
-
-## Home Assistant (GitOps of /config)
-
-The HA configuration lives in the private repo `seblaporte/home-assistant-config`; `/config` (PVC `home-assistant-data`) is a working copy of it, never edited by hand.
-
-- **Deployment**: merge on `main` → the `git-sync` sidecar (`registry.k8s.io/git-sync/git-sync`, read-only deploy key) fetches it within 60 s → its exechook `cluster/apps/home-assistant/git-sync/deploy.sh` runs `git reset --hard` in `/config`, validates with the HA API `check_config` (invalid → rollback + HA notification, commit never retried), then calls `homeassistant.reload_all`. A change to `configuration.yaml` or `packages/` only raises a « Redémarrage requis » notification: restart HA yourself.
-- **Git strict**: Git is the only source of truth. Edits made in the HA UI are saved to `/config/.git/git-sync/local-<date>.patch`, reported by a notification, then overwritten at the next deployment.
-- **`secrets.yaml`**: one Bitwarden secret per value (`home-assistant-<key>`, e.g. `home-assistant-nvr-password`); the ExternalSecret `home-assistant-secrets` rebuilds the file (template, values escaped with `toJson`), mounted read-only over `/config/secrets.yaml`; Reloader restarts HA when it changes. Add a secret: create `home-assistant-<key>` in Bitwarden, add it to `data` and to the template of `cluster/apps/home-assistant/external-secret.yaml`, then reference it with `!secret <key>` in the HA YAML.
-- **NFS pitfall**: `/config/secrets.yaml` in the PVC is only the mountpoint of the ESO Secret. Never replace it with a rename (`mv`, editors that save via a temp file): on NFS the bind mount is then lost and HA would read the empty file at the next reload. Write in place, or better leave it alone.
-- **Sidecar credentials**: ExternalSecret `home-assistant-git-sync` (`home-assistant-git-deploy-key`, `home-assistant-sync-token`, HA admin user `git-sync`).
-- **Monitoring**: `git_sync_count_total` (ServiceMonitor `home-assistant-git-sync`), alerts `HomeAssistantGitSyncFailing` / `HomeAssistantGitSyncNoData`. Logs: `kubectl logs -n home-assistant deploy/home-assistant -c git-sync`.
-- **Hook tests**: the hook reads `CONFIG`, `HA_URL` and `HA_TOKEN_FILE` from the environment, so it can be run against a scratch repo and a fake API before changing it.
-- **Documentation site** (`cluster/apps/home-assistant-docs`): the CI of home-assistant-config builds `docs/` twice and force-pushes it to the `site` branch (`admin/`, `guide/`). A git-sync sidecar (same read-only deploy key, copied by the ExternalSecret `home-assistant-docs-git-sync`) pulls that branch; nginx serves `admin/` on port 8080 (`docs-ha.*`, Authelia `group:admins`) and `guide/` on 8081 (`docs-maison.*`, `group:admins` for now; add a household group to open the guide). Nothing to deploy here when the docs change: a merge on home-assistant-config is enough.
-
-## Dependency Updates
-
-Renovate bot automatically opens PRs for Helm chart and container image updates. Labels: `renovate/image`, `renovate/helm`, `dep/major`, `dep/minor`, `dep/patch`. No manual update process needed for tracked dependencies.
+Not applied by Flux. Claude may change `plan.yaml`, `generate.py` and `unifi.py` by PR and render a step
+offline with `devices.example.yaml` (see `network/README.md`). Never touch `devices.sops.yaml`; never
+run `vlan.sh apply` (interactive, user only, from the MacBook).

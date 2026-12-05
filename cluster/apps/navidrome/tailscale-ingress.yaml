@@ -1,5 +1,5 @@
 ---
-# Tailnet access (see doc/tailscale.md): https://navidrome.<tailnet>.ts.net
+# Tailnet access (Tailscale operator, see CLAUDE.md): https://navidrome.<tailnet>.ts.net
 # Served by a Tailscale proxy pod in the tailscale namespace, with a
 # Let's Encrypt certificate issued by Tailscale on the first connection.
 apiVersion: networking.k8s.io/v1

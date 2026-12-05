@@ -1,5 +1,5 @@
 ---
-# Plan réseau déclaratif (VLAN, zones, règles inter-VLAN) : voir doc/vlan-migration.md.
+# Plan réseau déclaratif (VLAN, zones, règles inter-VLAN) : voir network/README.md.
 # Aucune donnée personnelle ici : les adresses MAC sont dans devices.sops.yaml.
 # Lu par openwrt/generate.py, qui en tire les commandes uci de chaque étape.
 

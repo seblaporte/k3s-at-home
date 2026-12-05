@@ -38,7 +38,7 @@ spec:
           gen-passwd:
             image:
               repository: eclipse-mosquitto
-              tag: "2.0.22"
+              tag: "2.0.23"
               pullPolicy: IfNotPresent
             command:
               - /bin/sh
@@ -58,7 +58,7 @@ spec:
           main:
             image:
               repository: eclipse-mosquitto
-              tag: "2.0.22"
+              tag: "2.0.23"
               pullPolicy: IfNotPresent
             command:
               - /usr/sbin/mosquitto

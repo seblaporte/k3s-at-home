@@ -35,7 +35,7 @@ spec:
           main:
             image:
               repository: esphome/esphome
-              tag: "2026.1.4"
+              tag: "2026.11.1"
               pullPolicy: IfNotPresent
             env:
               TZ: Europe/Paris

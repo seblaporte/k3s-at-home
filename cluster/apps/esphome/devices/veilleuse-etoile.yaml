@@ -1,11 +1,45 @@
+# Veilleuse (bandeau WS2812 de 22 LED) + proxy Bluetooth de Home Assistant.
+#
+# Seul proxy à portée du SwitchBot d'une PAC : la liaison BLE est réglée pour la fiabilité
+# plutôt que pour la consommation (appareil sur secteur).
+#   - aucune veille radio : ni veille modem du Wi-Fi, ni veille du contrôleur Bluetooth
+#   - émission BLE à +9 dBm (maximum de l'ESP32, +3 dBm par défaut dans ESP-IDF)
+#   - CPU à 240 MHz (160 MHz par défaut dans ESPHome 2026.1)
+#   - diagnostics : cause du redémarrage, mémoire libre, durée de boucle, signal Wi-Fi, uptime
+
 esphome:
   name: veilleuse-etoile
   friendly_name: Veilleuse Étoile
+  includes:
+    - <esp_bt.h>
+  on_boot:
+    # Après la mise en route du contrôleur Bluetooth (faite dans la boucle, pas au setup)
+    priority: -100
+    then:
+      - wait_until:
+          condition:
+            ble.enabled:
+      - lambda: |-
+          // DEFAULT s'applique aux types non réglés, dont les connexions (handles 0 à 8)
+          const esp_ble_power_type_t types[] = {
+              ESP_BLE_PWR_TYPE_DEFAULT, ESP_BLE_PWR_TYPE_SCAN, ESP_BLE_PWR_TYPE_ADV};
+          for (auto type : types) {
+            esp_err_t err = esp_ble_tx_power_set(type, ESP_PWR_LVL_P9);
+            if (err != ESP_OK) {
+              ESP_LOGW("ble_tx_power", "Type %d : %s", type, esp_err_to_name(err));
+            }
+          }
+          ESP_LOGI("ble_tx_power", "Niveau d'émission BLE : %d (7 = +9 dBm)",
+                   esp_ble_tx_power_get(ESP_BLE_PWR_TYPE_DEFAULT));
 
 esp32:
   board: esp32dev
+  cpu_frequency: 240MHz
   framework:
     type: esp-idf
+    sdkconfig_options:
+      # Veille du contrôleur Bluetooth (activée par défaut dans ESP-IDF)
+      CONFIG_BTDM_CTRL_MODEM_SLEEP: "n"
 
 # Enable logging
 logger:
@@ -25,6 +59,10 @@ wifi:
   # Refuse WPA/TKIP: never downgrade below WPA2
   min_auth_mode: WPA2
   fast_connect: true
+  # Pas de veille modem (light par défaut sur ESP32). En coexistence, le Wi-Fi n'occupe la radio
+  # que pendant sa tranche de temps : le BLE n'y perd rien, et les ordres de HA arrivent sans
+  # attendre la balise DTIM.
+  power_save_mode: none
 
   # Enable fallback hotspot (captive portal) in case wifi connection fails
   ap:
@@ -40,6 +78,36 @@ esp32_ble_tracker:
 bluetooth_proxy:
   active: true
 
+debug:
+  update_interval: 60s
+
+sensor:
+  - platform: debug
+    free:
+      name: Mémoire libre
+    loop_time:
+      name: Durée de boucle
+  - platform: wifi_signal
+    name: Signal Wi-Fi
+    update_interval: 60s
+  - platform: uptime
+    name: Uptime
+
+text_sensor:
+  - platform: debug
+    reset_reason:
+      name: Cause du redémarrage
+
+binary_sensor:
+  - platform: status
+    name: Statut
+
+button:
+  - platform: restart
+    name: Redémarrage
+  - platform: safe_mode
+    name: Redémarrage en mode sans échec
+
 light:
   - platform: partition
     name: "Etoile"
@@ -54,7 +122,7 @@ light:
       - addressable_scan:
       - addressable_twinkle:
       - addressable_random_twinkle:
-        
+
   - platform: esp32_rmt_led_strip
     chipset: WS2812
     rgb_order: GRB

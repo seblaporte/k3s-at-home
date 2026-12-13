@@ -1,5 +1,6 @@
 ---
-# Homepage (gethomepage.dev): start page of the homelab, LAN only, Authelia (admins, 2FA).
+# Homepage (gethomepage.dev): start page of the homelab, through the Cloudflare tunnel,
+# Authelia (admins, 2FA).
 # Cluster apps appear through gethomepage.dev/* annotations on their Ingress; services outside
 # the cluster and external docs are in config/services.yaml and config/bookmarks.yaml.
 apiVersion: helm.toolkit.fluxcd.io/v2

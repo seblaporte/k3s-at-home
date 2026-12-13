@@ -147,7 +147,7 @@ spec:
     # Git is the only source of truth: local edits are saved as a patch, reported, then overwritten.
     additionalContainers:
       git-sync:
-        image: registry.k8s.io/git-sync/git-sync:v4.8.0
+        image: registry.k8s.io/git-sync/git-sync:v4.8.1
         args:
           - --repo=git@github.com:seblaporte/home-assistant-config.git
           - --ref=main

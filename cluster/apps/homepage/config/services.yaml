@@ -1,6 +1,148 @@
 ---
 # Services without an annotated Ingress. Cluster apps behind Traefik are declared by
 # gethomepage.dev/* annotations on their Ingress, not here. Public repo: generic names only.
+#
+# Santé and Infra: prometheusmetric cards (no API key). A Santé counter is normally 0 and turns
+# red above 0 (native block highlight, keyed by the metric label: keep both in sync). Counts end
+# with "or vector(0)" so that an empty result shows 0 rather than "-".
+- Santé:
+    - Alertes:
+        href: https://grafana.${SECRET_APEX_DOMAIN}/alerting/list
+        icon: alertmanager.png
+        description: Alertes actives
+        widget:
+          type: prometheusmetric
+          url: http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090
+          refreshInterval: 60000
+          metrics:
+            - label: Critiques
+              query: count(ALERTS{alertstate="firing",severity="critical",alertname!~"Watchdog|InfoInhibitor"}) or vector(0)
+            - label: Avertissements
+              query: count(ALERTS{alertstate="firing",severity="warning",alertname!~"Watchdog|InfoInhibitor"}) or vector(0)
+          highlight:
+            Critiques: &above-zero
+              numeric:
+                - level: danger
+                  when: gt
+                  value: 0
+            Avertissements: *above-zero
+    - Disponibilité:
+        href: https://uptime-kuma.${SECRET_APEX_DOMAIN}/
+        icon: uptime-kuma.png
+        description: Apps et pods
+        widget:
+          type: prometheusmetric
+          url: http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090
+          refreshInterval: 60000
+          metrics:
+            - label: Apps KO
+              query: count(probe_success{check="web-app"} == 0) or vector(0)
+            - label: Pods non prêts
+              query: >-
+                sum(kube_pod_status_ready{condition="false"}
+                * on (namespace, pod) group_left () (kube_pod_status_phase{phase="Running"} == 1))
+                or vector(0)
+            - label: Pods en échec
+              query: count(kube_pod_status_phase{phase=~"Failed|Pending|Unknown"} == 1) or vector(0)
+          highlight:
+            Apps KO: *above-zero
+            Pods non prêts: *above-zero
+            Pods en échec: *above-zero
+    - GitOps:
+        href: https://grafana.${SECRET_APEX_DOMAIN}/
+        icon: flux-cd.png
+        description: Flux et secrets
+        widget:
+          type: prometheusmetric
+          url: http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090
+          refreshInterval: 60000
+          metrics:
+            - label: Flux non prêt
+              query: count(gotk_resource_info{ready!="True"}) or vector(0)
+            - label: Secrets KO
+              query: count(externalsecret_status_condition{condition="Ready",status="False"} == 1) or vector(0)
+          highlight:
+            Flux non prêt: *above-zero
+            Secrets KO: *above-zero
+    - Sauvegardes:
+        href: https://grafana.${SECRET_APEX_DOMAIN}/
+        icon: restic.png
+        description: Restic, VolSync, certificats
+        widget:
+          type: prometheusmetric
+          url: http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090
+          refreshInterval: 60000
+          metrics:
+            # same threshold as the ResticBackupNotSucceeding alert (weekly CronJobs)
+            - label: Restic en retard
+              query: >-
+                count(time() - kube_cronjob_status_last_successful_time{namespace="restic"} > 8 * 24 * 3600)
+                or vector(0)
+            - label: VolSync en retard
+              query: count(volsync_volume_out_of_sync == 1) or vector(0)
+            # same threshold as the CertificateExpiringSoon alert
+            - label: Certificat
+              query: (min(certmanager_certificate_expiration_timestamp_seconds) - time()) / 86400
+              format:
+                type: number
+                suffix: " j"
+                options:
+                  maximumFractionDigits: 0
+          highlight:
+            Restic en retard: *above-zero
+            VolSync en retard: *above-zero
+            Certificat:
+              numeric:
+                - level: danger
+                  when: lt
+                  value: 14
+- Infra:
+    - Ressources:
+        href: https://grafana.${SECRET_APEX_DOMAIN}/
+        icon: grafana.png
+        description: Nœuds et volumes
+        widget:
+          type: prometheusmetric
+          url: http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090
+          refreshInterval: 60000
+          metrics:
+            - label: Temp. max
+              query: max(node_thermal_zone_temp)
+              format:
+                type: number
+                suffix: " °C"
+                options:
+                  maximumFractionDigits: 0
+            - label: PVC max
+              query: max(kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes)
+              format:
+                type: number
+                scale: 100
+                suffix: " %"
+                options:
+                  maximumFractionDigits: 0
+            - label: Redémarrages 24 h
+              query: round(sum(increase(kube_pod_container_status_restarts_total[24h]))) or vector(0)
+            - label: CVE critiques
+              query: sum(trivy_image_vulnerabilities{severity="Critical"}) or vector(0)
+    - Wi-Fi:
+        href: https://${SVC_UNIFI_ADDR}:8443/
+        icon: unifi.png
+        description: Contrôleur UniFi
+        widget:
+          type: prometheusmetric
+          url: http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090
+          refreshInterval: 60000
+          metrics:
+            - label: Clients
+              query: count(unpoller_client_uptime_seconds) or vector(0)
+            - label: Bornes en ligne
+              query: count(unpoller_device_uptime_seconds{type="uap"} > 0) or vector(0)
+    - NAS:
+        href: https://192.168.1.10:5001/
+        icon: synology.png
+        description: DSM
+        siteMonitor: https://192.168.1.10:5001/
 - Réseau:
     - AdGuard Home:
         href: http://${SVC_ADGUARD_ADDR}/

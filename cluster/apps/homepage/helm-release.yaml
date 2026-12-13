@@ -31,6 +31,8 @@ spec:
         runAsNonRoot: true
         runAsUser: 1000
         runAsGroup: 1000
+        # makes the /app/config emptyDir writable for Homepage
+        fsGroup: 1000
         seccompProfile:
           type: RuntimeDefault
       affinity:
@@ -143,8 +145,10 @@ spec:
             subPath: custom.css
           - path: /app/config/custom.js
             subPath: custom.js
-      logs:
+      # writable /app/config: Homepage copies there the skeleton files missing from the ConfigMap
+      # (proxmox.yaml...) and writes logs/; without it every API call fails
+      app-config:
         enabled: true
         type: emptyDir
         globalMounts:
-          - path: /app/config/logs
+          - path: /app/config

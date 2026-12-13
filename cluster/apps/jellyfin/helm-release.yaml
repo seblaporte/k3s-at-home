@@ -77,6 +77,11 @@ spec:
         annotations:
           traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
           cert-manager.io/cluster-issuer: "letsencrypt-production"
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/group: "Médias"
+          gethomepage.dev/name: "Jellyfin"
+          gethomepage.dev/icon: "jellyfin.png"
+          gethomepage.dev/description: "Films et séries"
         hosts:
           - host: "jellyfin.${SECRET_APEX_DOMAIN}"
             paths:

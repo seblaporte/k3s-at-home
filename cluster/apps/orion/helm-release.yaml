@@ -67,6 +67,11 @@ spec:
           traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
           traefik.ingress.kubernetes.io/router.middlewares: networking-forwardauth-authelia@kubernetescrd
           cert-manager.io/cluster-issuer: "letsencrypt-production"
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/group: "Outils"
+          gethomepage.dev/name: "Orion"
+          gethomepage.dev/icon: "mdi-orbit"
+          gethomepage.dev/description: "Application maison"
         hosts:
           - host: "orion.${SECRET_APEX_DOMAIN}"
             paths:

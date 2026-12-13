@@ -74,6 +74,11 @@ spec:
         annotations:
           traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
           cert-manager.io/cluster-issuer: "letsencrypt-production"
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/group: "Outils"
+          gethomepage.dev/name: "Memos"
+          gethomepage.dev/icon: "memos.png"
+          gethomepage.dev/description: "Notes"
         hosts:
           - host: "memos.${SECRET_APEX_DOMAIN}"
             paths:

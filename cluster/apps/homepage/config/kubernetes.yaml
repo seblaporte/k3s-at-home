@@ -1,0 +1,6 @@
+---
+# In-cluster ServiceAccount (ClusterRole homepage, read-only) for Ingress discovery and pod status
+mode: cluster
+ingress: true
+traefik: false
+gateway: false

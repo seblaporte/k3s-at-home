@@ -96,6 +96,11 @@ data:
           policy: 'two_factor'
           subject:
             - 'group:admins'
+        # Homelab start page (Homepage), admins only
+        - domain: 'homepage.${SECRET_APEX_DOMAIN}'
+          policy: 'two_factor'
+          subject:
+            - 'group:admins'
         # Homelab infrastructure documentation (hub repo), admins only
         - domain: 'docs-homelab.${SECRET_APEX_DOMAIN}'
           policy: 'two_factor'

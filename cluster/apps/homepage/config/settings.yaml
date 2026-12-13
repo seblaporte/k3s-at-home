@@ -1,0 +1,35 @@
+---
+# Homepage settings (https://gethomepage.dev/configs/settings/).
+# Service groups come from Ingress annotations (gethomepage.dev/group) and from services.yaml;
+# the order below fixes their position. Service and bookmark groups must not share a name.
+title: Homelab
+language: fr
+theme: dark
+color: slate
+headerStyle: clean
+statusStyle: dot
+hideVersion: true
+disableUpdateCheck: true
+layout:
+  - Domotique:
+      style: row
+      columns: 4
+  - Médias:
+      style: row
+      columns: 4
+  - Outils:
+      style: row
+      columns: 4
+  - Réseau:
+      style: row
+      columns: 4
+  - Exploitation:
+      style: row
+      columns: 4
+  - Mac mini:
+      style: row
+      columns: 4
+  - Documentation:
+      style: row
+      columns: 4
+  - Références:

@@ -81,6 +81,11 @@ spec:
         annotations:
           traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
           cert-manager.io/cluster-issuer: "letsencrypt-production"
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/group: "Domotique"
+          gethomepage.dev/name: "Home Assistant"
+          gethomepage.dev/icon: "home-assistant.png"
+          gethomepage.dev/description: "Domotique"
         hosts:
           - host: "home-assistant.${SECRET_APEX_DOMAIN}"
             paths:

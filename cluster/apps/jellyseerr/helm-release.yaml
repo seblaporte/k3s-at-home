@@ -66,6 +66,11 @@ spec:
         annotations:
           traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
           cert-manager.io/cluster-issuer: "letsencrypt-production"
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/group: "Médias"
+          gethomepage.dev/name: "Jellyseerr"
+          gethomepage.dev/icon: "jellyseerr.png"
+          gethomepage.dev/description: "Demandes de médias"
         hosts:
           - host: "jellyseerr.${SECRET_APEX_DOMAIN}"
             paths:

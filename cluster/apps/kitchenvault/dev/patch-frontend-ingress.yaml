@@ -7,6 +7,9 @@ spec:
   values:
     ingress:
       main:
+        annotations:
+          gethomepage.dev/name: "KitchenVault (dev)"
+          gethomepage.dev/description: "Recettes, environnement de test"
         hosts:
           - host: "kitchenvault-dev.${SECRET_APEX_DOMAIN}"
             paths:

@@ -1,0 +1,27 @@
+---
+# Services without an annotated Ingress. Cluster apps behind Traefik are declared by
+# gethomepage.dev/* annotations on their Ingress, not here. Public repo: generic names only.
+- Réseau:
+    - AdGuard Home:
+        href: http://${SVC_ADGUARD_ADDR}/
+        icon: adguard-home.png
+        description: DNS et filtrage
+        namespace: adguard-home
+        app: adguard-home
+    - UniFi:
+        href: https://${SVC_UNIFI_ADDR}:8443/
+        icon: unifi.png
+        description: Contrôleur Wi-Fi
+        namespace: unifi
+        app: unifi
+    - NAS:
+        href: https://192.168.1.10:5001/
+        icon: synology.png
+        description: DSM
+        siteMonitor: https://192.168.1.10:5001/
+- Mac mini:
+    - Frigate:
+        href: https://192.168.1.90:8971/
+        icon: frigate.png
+        description: Détection des caméras
+        siteMonitor: https://192.168.1.90:8971/

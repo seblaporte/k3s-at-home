@@ -110,6 +110,11 @@ spec:
           traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
           traefik.ingress.kubernetes.io/router.middlewares: "networking-forwardauth-authelia@kubernetescrd,go2rtc-go2rtc-inject-credentials@kubernetescrd"
           cert-manager.io/cluster-issuer: "letsencrypt-production"
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/group: "Domotique"
+          gethomepage.dev/name: "go2rtc"
+          gethomepage.dev/icon: "go2rtc.png"
+          gethomepage.dev/description: "Flux des caméras"
         hosts:
           - host: "go2rtc.${SECRET_APEX_DOMAIN}"
             paths:

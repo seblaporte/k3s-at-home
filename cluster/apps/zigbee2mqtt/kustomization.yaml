@@ -1,8 +1,9 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
+  - volsync-restic-secret-external.yaml
   - namespace.yaml
   - pvc-iscsi.yaml
   - helm-release.yaml
-  - volsync-restic-secret.yaml
+  - probe.yaml
   - replicationsource.yaml

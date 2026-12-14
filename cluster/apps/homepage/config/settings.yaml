@@ -1,0 +1,52 @@
+---
+# Homepage settings (https://gethomepage.dev/configs/settings/).
+# Service groups come from Ingress annotations (gethomepage.dev/group) and from services.yaml;
+# the order below fixes their position and tab. Service and bookmark groups must not share a name.
+# Santé and Infra hold the prometheusmetric cards of services.yaml.
+title: Homelab
+language: fr
+theme: dark
+color: slate
+headerStyle: clean
+statusStyle: dot
+hideVersion: true
+disableUpdateCheck: true
+layout:
+  - Santé:
+      tab: Santé
+      style: row
+      columns: 4
+  - Infra:
+      tab: Infra
+      style: row
+      columns: 3
+  - Domotique:
+      tab: Services
+      style: row
+      columns: 4
+  - Médias:
+      tab: Services
+      style: row
+      columns: 4
+  - Outils:
+      tab: Services
+      style: row
+      columns: 4
+  - Réseau:
+      tab: Services
+      style: row
+      columns: 4
+  - Exploitation:
+      tab: Services
+      style: row
+      columns: 4
+  - Mac mini:
+      tab: Services
+      style: row
+      columns: 4
+  - Documentation:
+      tab: Services
+      style: row
+      columns: 4
+  - Références:
+      tab: Services

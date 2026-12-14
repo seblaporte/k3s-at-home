@@ -10,7 +10,7 @@ spec:
     spec:
       # renovate: registryUrl=https://prometheus-community.github.io/helm-charts
       chart: kube-prometheus-stack
-      version: 58.7.2
+      version: 92.14.1
       sourceRef:
         kind: HelmRepository
         name: prometheus-community-charts
@@ -24,9 +24,94 @@ spec:
     - kind: ConfigMap
       name: kube-state-metrics-flux-values
       valuesKey: values.yaml
+    - kind: Secret
+      name: kube-prometheus-stack-external-values
+      valuesKey: bot_token
+      targetPath: alertmanager.config.receivers[1].telegram_configs[0].bot_token
+      literal: true
+    - kind: Secret
+      name: kube-prometheus-stack-external-values
+      valuesKey: chat_id
+      targetPath: alertmanager.config.receivers[1].telegram_configs[0].chat_id
+    - kind: Secret
+      name: kube-prometheus-stack-external-values
+      valuesKey: url
+      targetPath: alertmanager.config.receivers[2].webhook_configs[0].url
+      literal: true
   values:
     alertmanager:
-      enabled: false
+      enabled: true
+      alertmanagerSpec:
+        logLevel: error
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 128Mi
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: node-role.kubernetes.io/master
+                      operator: NotIn
+                      values:
+                        - "true"
+      # Secrets come from cluster-secrets through the `core` postBuild substitution. The defaults
+      # keep the config valid (Alertmanager rejects an empty bot token / chat id) until they are set.
+      config:
+        global:
+          resolve_timeout: 5m
+        route:
+          receiver: telegram
+          group_by: [alertname, namespace]
+          group_wait: 30s
+          group_interval: 5m
+          repeat_interval: 12h
+          routes:
+            # Dead man's switch: heartbeat to healthchecks.io, which alerts when it stops arriving.
+            - receiver: healthchecks
+              matchers:
+                - alertname = "Watchdog"
+              group_wait: 0s
+              group_interval: 5m
+              repeat_interval: 5m
+            - receiver: "null"
+              matchers:
+                - alertname =~ "InfoInhibitor|CPUThrottlingHigh"
+            # ~60 findings at once: one grouped message per week instead of a message per image.
+            - receiver: telegram
+              matchers:
+                - alertname = "TrivyCriticalVulnerability"
+              group_by: [alertname]
+              group_wait: 5m
+              group_interval: 24h
+              repeat_interval: 168h
+        inhibit_rules:
+          - source_matchers:
+              - severity = "critical"
+            target_matchers:
+              - severity =~ "warning|info"
+            equal: [namespace, alertname]
+          - source_matchers:
+              - severity = "warning"
+            target_matchers:
+              - severity = "info"
+            equal: [namespace, alertname]
+          - source_matchers:
+              - alertname = "InfoInhibitor"
+            target_matchers:
+              - severity = "info"
+            equal: [namespace]
+        receivers:
+          - name: "null"
+          - name: telegram
+            telegram_configs:
+              - send_resolved: true
+          - name: healthchecks
+            webhook_configs:
+              - send_resolved: false
     kubeEtcd:
       enabled: false
     kubeControllerManager:
@@ -35,6 +120,9 @@ spec:
       enabled: false
     coreDns:
       enabled: false
+    kubelet:
+      serviceMonitor:
+        cAdvisorInterval: 30s
     kubeProxy:
       enabled: false
     kubeScheduler:
@@ -44,11 +132,11 @@ spec:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
             nodeSelectorTerms:
-            - matchExpressions:
-              - key: node-role.kubernetes.io/master
-                operator: NotIn
-                values:
-                - "true"
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/master
+                    operator: NotIn
+                    values:
+                      - "true"
     prometheusOperator:
       enabled: true
       logLevel: error
@@ -56,18 +144,18 @@ spec:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
             nodeSelectorTerms:
-            - matchExpressions:
-              - key: node-role.kubernetes.io/master
-                operator: NotIn
-                values:
-                - "true"
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/master
+                    operator: NotIn
+                    values:
+                      - "true"
     prometheus-node-exporter:
       resources:
         requests:
           cpu: 100m
           memory: 30Mi
         limits:
-          cpu: 200m
+          cpu: 400m
           memory: 50Mi
     prometheus:
       prometheusSpec:
@@ -78,15 +166,15 @@ spec:
           nodeAffinity:
             requiredDuringSchedulingIgnoredDuringExecution:
               nodeSelectorTerms:
-              - matchExpressions:
-                - key: node-role.kubernetes.io/master
-                  operator: NotIn
-                  values:
-                  - "true"
+                - matchExpressions:
+                    - key: node-role.kubernetes.io/master
+                      operator: NotIn
+                      values:
+                        - "true"
         resources:
           requests:
             cpu: 1000m
-            memory: 1024Mi
+            memory: 1280Mi
           limits:
             cpu: 1000m
             memory: 2048Mi
@@ -102,6 +190,7 @@ spec:
           matchLabels:
             app.kubernetes.io/part-of: flux
         serviceMonitorSelectorNilUsesHelmValues: false
+        probeSelectorNilUsesHelmValues: false
 
     # The standalone Grafana (helm-release-grafana.yaml) replaces the embedded one. These flags
     # keep generating the Kubernetes/Node Exporter dashboards and the Prometheus datasource as ConfigMaps.

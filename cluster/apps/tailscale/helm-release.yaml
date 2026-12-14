@@ -1,0 +1,54 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: tailscale-operator
+  namespace: tailscale
+spec:
+  interval: 5m
+  install:
+    remediation:
+      retries: 2
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 2
+      strategy: rollback
+      remediateLastFailure: true
+  chart:
+    spec:
+      chart: tailscale-operator
+      version: 1.106.4
+      sourceRef:
+        kind: HelmRepository
+        name: tailscale-charts
+        namespace: flux-system
+      interval: 15m
+  values:
+    # OAuth credentials come from the ExternalSecret "operator-oauth":
+    # leave oauth.clientId / oauth.clientSecret empty so the chart mounts it.
+    installCRDs: true
+    operatorConfig:
+      hostname: tailscale-operator
+      defaultTags:
+        - "tag:k8s-operator"
+      priorityClassName: homelab-medium
+      resources:
+        requests:
+          cpu: 20m
+          memory: 64Mi
+        limits:
+          memory: 256Mi
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/master
+                    operator: NotIn
+                    values:
+                      - "true"
+    # Proxies created for Ingress/Service resources. The master node is
+    # tainted NoSchedule, so they never land there.
+    proxyConfig:
+      defaultTags: "tag:k8s"

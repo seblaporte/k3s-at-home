@@ -32,7 +32,7 @@ spec:
           main:
             image:
               repository: ghcr.io/linuxserver/radarr
-              tag: "6.2.1"
+              tag: "7.0.3"
               pullPolicy: IfNotPresent
             env:
               TZ: Europe/Paris
@@ -69,6 +69,11 @@ spec:
           traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
           traefik.ingress.kubernetes.io/router.middlewares: networking-forwardauth-authelia@kubernetescrd
           cert-manager.io/cluster-issuer: "letsencrypt-production"
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/group: "Médias"
+          gethomepage.dev/name: "Radarr"
+          gethomepage.dev/icon: "radarr.png"
+          gethomepage.dev/description: "Films"
         hosts:
           - host: "radarr.${SECRET_APEX_DOMAIN}"
             paths:

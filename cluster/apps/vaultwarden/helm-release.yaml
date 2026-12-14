@@ -16,15 +16,20 @@ spec:
         name: k8s-at-home-charts
         namespace: flux-system
       interval: 5m
+  valuesFrom:
+    - kind: Secret
+      name: vaultwarden-external-values
+      valuesKey: DATABASE_URL
+      targetPath: env.DATABASE_URL
+      literal: true
   values:
     priorityClassName: homelab-high
     image:
       repository: vaultwarden/server
-      tag: 1.37.3
+      tag: 1.37.5
       pullPolicy: IfNotPresent
     env:
       DATA_FOLDER: "config"
-      DATABASE_URL: "${SECRET_BITWARDEN_DATABASE_URL}"
       SIGNUPS_ALLOWED: false
       INVITATIONS_ALLOWED: true
       DOMAIN: "https://bitwarden.${SECRET_APEX_DOMAIN}"
@@ -44,6 +49,11 @@ spec:
         annotations:
           traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
           cert-manager.io/cluster-issuer: "letsencrypt-production"
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/group: "Outils"
+          gethomepage.dev/name: "Vaultwarden"
+          gethomepage.dev/icon: "vaultwarden.png"
+          gethomepage.dev/description: "Mots de passe"
         hosts:
           - host: "bitwarden.${SECRET_APEX_DOMAIN}"
             paths:

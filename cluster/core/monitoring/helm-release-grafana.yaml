@@ -10,7 +10,7 @@ spec:
     spec:
       # renovate: registryUrl=https://grafana-community.github.io/helm-charts
       chart: grafana
-      version: 13.4.0
+      version: 13.7.0
       sourceRef:
         kind: HelmRepository
         name: grafana-community-charts
@@ -67,6 +67,11 @@ spec:
         traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
         traefik.ingress.kubernetes.io/router.middlewares: networking-forwardauth-authelia@kubernetescrd
         cert-manager.io/cluster-issuer: "letsencrypt-production"
+        gethomepage.dev/enabled: "true"
+        gethomepage.dev/group: "Exploitation"
+        gethomepage.dev/name: "Grafana"
+        gethomepage.dev/icon: "grafana.png"
+        gethomepage.dev/description: "Métriques et alertes"
       hosts:
         - "grafana.${SECRET_APEX_DOMAIN}"
       tls:

@@ -21,7 +21,7 @@ spec:
     priorityClassName: homelab-critical
     image:
       repository: adguard/adguardhome
-      tag: "v0.107.79"
+      tag: "v1.0.2"
     affinity:
       nodeAffinity:
         requiredDuringSchedulingIgnoredDuringExecution:
@@ -87,10 +87,10 @@ spec:
     resources:
       requests:
         cpu: 25m
-        memory: 60Mi
+        memory: 100Mi
       limits:
         cpu: 50m
-        memory: 75Mi
+        memory: 256Mi
     config: |
       bind_host: 0.0.0.0
       bind_port: 3000

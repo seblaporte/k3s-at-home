@@ -15,6 +15,12 @@ spec:
         name: bjw-s-helm-charts
         namespace: flux-system
       interval: 15m
+  valuesFrom:
+    - kind: Secret
+      name: joal-external-values
+      valuesKey: args-4
+      targetPath: controllers.main.containers.main.args[4]
+      literal: true
   values:
     defaultPodOptions:
       affinity:
@@ -42,7 +48,7 @@ spec:
                 "--spring.main.web-environment=true",
                 "--server.port=8090",
                 "--joal.ui.path.prefix=nastiness",
-                "--joal.ui.secret-token=${SECRET_JOAL_TOKEN}",
+                "set by valuesFrom joal-external-values/args-4",
               ]
             resources:
               requests:
@@ -79,6 +85,11 @@ spec:
           traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
           traefik.ingress.kubernetes.io/router.middlewares: networking-forwardauth-authelia@kubernetescrd
           cert-manager.io/cluster-issuer: "letsencrypt-production"
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/group: "Médias"
+          gethomepage.dev/name: "JOAL"
+          gethomepage.dev/icon: "mdi-upload-network"
+          gethomepage.dev/description: "Ratio des trackers"
         hosts:
           - host: "joal.${SECRET_APEX_DOMAIN}"
             paths:

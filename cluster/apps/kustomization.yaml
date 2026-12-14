@@ -7,9 +7,10 @@ resources:
   - adguard-home
   - tydom2mqtt
   - home-assistant
+  - home-assistant-docs
+  - homelab-docs
   - unifi
   - teslamate
-  - heimdall
   - esphome
   - influxdb-home-assistant
   - zigbee2mqtt
@@ -28,6 +29,7 @@ resources:
   - scrypted
   - lidarr
   - navidrome
+  - tailscale
   - flaresolverr
   - minio
   - spotdl
@@ -38,7 +40,9 @@ resources:
   - slskd
   - yubal
   - shopping-cards
+  - orion
   - maintainerr
   - kitchenvault/production
   - kitchenvault/dev
   - go2rtc
+  - homepage

@@ -5,6 +5,7 @@ resources:
   - priority-classes
   - metallb-system
   - cert-manager
+  - external-secrets
   - system-upgrade
   - nfs-provisioner
   - log-management
@@ -12,7 +13,9 @@ resources:
   - kured
   - coredns
   - reloader
+  - claude-agent
   - trivy-operator
   - snapshot-controller
+  - synology-csi
   - synology-csi-snapshotter
   - volsync

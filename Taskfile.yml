@@ -10,8 +10,10 @@ env:
   KUBECONFIG: "{{.PROJECT_DIR}}/kubeconfig"
 
 includes:
+  esphome: .taskfiles/esphome.yml
   flux: .taskfiles/flux.yml
   format: .taskfiles/format.yml
   grafana: .taskfiles/grafana.yml
+  network: .taskfiles/network.yml
   lint: .taskfiles/lint.yml
   pre-commit: .taskfiles/pre-commit.yml

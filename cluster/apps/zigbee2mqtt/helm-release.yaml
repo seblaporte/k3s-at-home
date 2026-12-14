@@ -6,6 +6,13 @@ metadata:
   namespace: zigbee2mqtt
 spec:
   interval: 5m
+  timeout: 5m
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 2
+      strategy: rollback
+      remediateLastFailure: true
   chart:
     spec:
       chart: app-template
@@ -26,11 +33,13 @@ spec:
           effect: "NoSchedule"
     controllers:
       main:
+        # Single serial device: never run old and new pod at the same time
+        strategy: Recreate
         containers:
           main:
             image:
               repository: koenkk/zigbee2mqtt
-              tag: 2.14.2
+              tag: 2.14.4
               pullPolicy: IfNotPresent
             env:
               TZ: Europe/Paris
@@ -38,7 +47,7 @@ spec:
               PGID: 1000
             resources:
               requests:
-                memory: 450Mi
+                memory: 150Mi
                 cpu: 1000m
               limits:
                 memory: 512Mi
@@ -63,6 +72,11 @@ spec:
           traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
           traefik.ingress.kubernetes.io/router.middlewares: networking-forwardauth-authelia@kubernetescrd
           cert-manager.io/cluster-issuer: "letsencrypt-production"
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/group: "Domotique"
+          gethomepage.dev/name: "Zigbee2MQTT"
+          gethomepage.dev/icon: "zigbee2mqtt.png"
+          gethomepage.dev/description: "Pont Zigbee vers MQTT"
         hosts:
           - host: "zigbee2mqtt.${SECRET_APEX_DOMAIN}"
             paths:

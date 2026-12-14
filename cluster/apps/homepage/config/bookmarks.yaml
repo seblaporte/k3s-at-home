@@ -1,0 +1,21 @@
+---
+# External documentation. The homelab's own doc sites are annotated Ingresses (group Documentation).
+- Références:
+    - Homepage:
+        - icon: homepage.png
+          href: https://gethomepage.dev/
+    - Flux:
+        - icon: flux-cd.png
+          href: https://fluxcd.io/flux/
+    - k3s:
+        - icon: k3s.png
+          href: https://docs.k3s.io/
+    - Home Assistant:
+        - icon: home-assistant.png
+          href: https://www.home-assistant.io/docs/
+    - ESPHome:
+        - icon: esphome.png
+          href: https://esphome.io/
+    - Frigate:
+        - icon: frigate.png
+          href: https://docs.frigate.video/

@@ -30,15 +30,15 @@ spec:
           main:
             image:
               repository: ghcr.io/seblaporte/teleinfo2mqtt
-              tag: latest@sha256:7bf7ccca55f5c52a305472ea3d14e631ace0e2d2d6d7ac44ac3667cb1739414a
+              tag: latest@sha256:49be0bfd22d1b11924748f903ddb5a0f8615e759087253565483952fe0fb952e
               pullPolicy: IfNotPresent
             resources:
               requests:
-                memory: 64Mi
-                cpu: 250m
+                memory: 96Mi
+                cpu: 25m
               limits:
-                memory: 64Mi
-                cpu: 500m
+                memory: 128Mi
+                cpu: 200m
             securityContext:
               # Privileged securityContext required by USB devices accessed directly through the host machine
               privileged: true

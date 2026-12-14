@@ -15,6 +15,12 @@ spec:
         name: bjw-s-helm-charts
         namespace: flux-system
       interval: 15m
+  valuesFrom:
+    - kind: Secret
+      name: grafana-external-values
+      valuesKey: DATABASE_PASS
+      targetPath: controllers.main.containers.main.env.DATABASE_PASS
+      literal: true
   values:
     defaultPodOptions:
       affinity:
@@ -32,11 +38,10 @@ spec:
           main:
             image:
               repository: teslamate/grafana
-              tag: "2.2.0"
+              tag: "4.5.0"
               pullPolicy: IfNotPresent
             env:
               DATABASE_USER: teslamate
-              DATABASE_PASS: ${SECRET_TESLAMATE_DB_PASSWORD}
               DATABASE_NAME: teslamate
               DATABASE_HOST: 192.168.1.10
               DATABASE_PORT: 5440
@@ -64,6 +69,11 @@ spec:
           traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
           traefik.ingress.kubernetes.io/router.middlewares: networking-forwardauth-authelia@kubernetescrd
           cert-manager.io/cluster-issuer: "letsencrypt-production"
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/group: "Domotique"
+          gethomepage.dev/name: "TeslaMate Grafana"
+          gethomepage.dev/icon: "grafana.png"
+          gethomepage.dev/description: "Tableaux de bord TeslaMate"
         hosts:
           - host: "teslamate-grafana.${SECRET_APEX_DOMAIN}"
             paths:

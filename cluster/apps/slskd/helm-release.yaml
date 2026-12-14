@@ -45,7 +45,7 @@ spec:
           main:
             image:
               repository: slskd/slskd
-              tag: "0.26.0"
+              tag: "0.26.2"
               pullPolicy: IfNotPresent
             env:
               TZ: Europe/Paris
@@ -97,6 +97,11 @@ spec:
           traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
           traefik.ingress.kubernetes.io/router.middlewares: networking-forwardauth-authelia@kubernetescrd
           cert-manager.io/cluster-issuer: "letsencrypt-production"
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/group: "Médias"
+          gethomepage.dev/name: "slskd"
+          gethomepage.dev/icon: "slskd.png"
+          gethomepage.dev/description: "Client Soulseek"
         hosts:
           - host: "slskd.${SECRET_APEX_DOMAIN}"
             paths:

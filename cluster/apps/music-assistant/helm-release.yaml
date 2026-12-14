@@ -34,11 +34,11 @@ spec:
           main:
             image:
               repository: ghcr.io/music-assistant/server
-              tag: "2.10.2"
+              tag: "2.10.4"
               pullPolicy: IfNotPresent
             resources:
               requests:
-                memory: 1024Mi
+                memory: 512Mi
                 cpu: 250m
               limits:
                 memory: 2048Mi
@@ -63,6 +63,11 @@ spec:
           traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
           traefik.ingress.kubernetes.io/router.middlewares: networking-forwardauth-authelia@kubernetescrd
           cert-manager.io/cluster-issuer: "letsencrypt-production"
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/group: "Médias"
+          gethomepage.dev/name: "Music Assistant"
+          gethomepage.dev/icon: "music-assistant.png"
+          gethomepage.dev/description: "Lecture multiroom"
         hosts:
           - host: "music-assistant.${SECRET_APEX_DOMAIN}"
             paths:

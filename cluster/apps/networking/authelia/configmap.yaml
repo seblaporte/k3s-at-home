@@ -44,55 +44,119 @@ data:
       rules:
         - domain: 'slskd.${SECRET_APEX_DOMAIN}'
           policy: 'two_factor'
+          subject:
+            - 'group:admins'
         - domain: 'sonarr.${SECRET_APEX_DOMAIN}'
           policy: 'two_factor'
+          subject:
+            - 'group:admins'
         - domain: 'radarr.${SECRET_APEX_DOMAIN}'
           policy: 'two_factor'
+          subject:
+            - 'group:admins'
         - domain: 'lidarr.${SECRET_APEX_DOMAIN}'
           policy: 'two_factor'
+          subject:
+            - 'group:admins'
         - domain: 'prowlarr.${SECRET_APEX_DOMAIN}'
           policy: 'two_factor'
+          subject:
+            - 'group:admins'
         - domain: 'minio.${SECRET_APEX_DOMAIN}'
           policy: 'two_factor'
+          subject:
+            - 'group:admins'
         - domain: 'tesla-fleet.${SECRET_APEX_DOMAIN}'
           policy: 'two_factor'
+          subject:
+            - 'group:admins'
         - domain: 'music-assistant.${SECRET_APEX_DOMAIN}'
           policy: 'two_factor'
+          subject:
+            - 'group:admins'
         - domain: 'esphome.${SECRET_APEX_DOMAIN}'
           policy: 'two_factor'
+          subject:
+            - 'group:admins'
         - domain: 'go2rtc.${SECRET_APEX_DOMAIN}'
           policy: 'two_factor'
+          subject:
+            - 'group:admins'
+        # Home Assistant documentation: full site (specs) and household guide, admins only for now
+        # (add 'group:foyer' to docs-maison to open the guide to the household)
+        - domain: 'docs-ha.${SECRET_APEX_DOMAIN}'
+          policy: 'two_factor'
+          subject:
+            - 'group:admins'
+        - domain: 'docs-maison.${SECRET_APEX_DOMAIN}'
+          policy: 'two_factor'
+          subject:
+            - 'group:admins'
+        # Homelab start page (Homepage), admins only
+        - domain: 'homepage.${SECRET_APEX_DOMAIN}'
+          policy: 'two_factor'
+          subject:
+            - 'group:admins'
+        # Homelab infrastructure documentation (hub repo), admins only
+        - domain: 'docs-homelab.${SECRET_APEX_DOMAIN}'
+          policy: 'two_factor'
+          subject:
+            - 'group:admins'
         - domain: 'grafana.${SECRET_APEX_DOMAIN}'
           policy: 'two_factor'
-        - domain: 'heimdall.${SECRET_APEX_DOMAIN}'
-          policy: 'two_factor'
+          subject:
+            - 'group:admins'
         - domain: 'joal.${SECRET_APEX_DOMAIN}'
           policy: 'two_factor'
+          subject:
+            - 'group:admins'
         - domain: 'kitchenvault.${SECRET_APEX_DOMAIN}'
           policy: 'two_factor'
+          subject:
+            - 'group:admins'
         - domain: 'kitchenvault-dev.${SECRET_APEX_DOMAIN}'
           policy: 'two_factor'
+          subject:
+            - 'group:admins'
         - domain: 'maintainerr.${SECRET_APEX_DOMAIN}'
           policy: 'two_factor'
+          subject:
+            - 'group:admins'
+        - domain: 'orion.${SECRET_APEX_DOMAIN}'
+          policy: 'two_factor'
+          subject:
+            - 'group:admins'
+            - 'group:guests'
         - domain: 'shopping-cards.${SECRET_APEX_DOMAIN}'
           policy: 'two_factor'
+          subject:
+            - 'group:admins'
         - domain: 'transmission.${SECRET_APEX_DOMAIN}'
           policy: 'two_factor'
+          subject:
+            - 'group:admins'
         - domain: 'yubal.${SECRET_APEX_DOMAIN}'
           policy: 'two_factor'
+          subject:
+            - 'group:admins'
         - domain: 'zigbee2mqtt.${SECRET_APEX_DOMAIN}'
           policy: 'two_factor'
+          subject:
+            - 'group:admins'
         - domain: 'teslamate.${SECRET_APEX_DOMAIN}'
           policy: 'two_factor'
+          subject:
+            - 'group:admins'
         - domain: 'teslamate-grafana.${SECRET_APEX_DOMAIN}'
           policy: 'two_factor'
+          subject:
+            - 'group:admins'
 
     session:
       cookies:
         - name: 'authelia_session'
           domain: '${SECRET_APEX_DOMAIN}'
           authelia_url: 'https://auth.${SECRET_APEX_DOMAIN}'
-          default_redirection_url: 'https://heimdall.${SECRET_APEX_DOMAIN}'
           inactivity: '1 day'
           expiration: '1 week'
           remember_me: '1 month'

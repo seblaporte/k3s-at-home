@@ -32,7 +32,7 @@ spec:
           main:
             image:
               repository: ghcr.io/linuxserver/sonarr
-              tag: "4.0.19"
+              tag: "4.0.20"
               pullPolicy: IfNotPresent
             env:
               TZ: Europe/Paris
@@ -69,6 +69,11 @@ spec:
           traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
           traefik.ingress.kubernetes.io/router.middlewares: networking-forwardauth-authelia@kubernetescrd
           cert-manager.io/cluster-issuer: "letsencrypt-production"
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/group: "Médias"
+          gethomepage.dev/name: "Sonarr"
+          gethomepage.dev/icon: "sonarr.png"
+          gethomepage.dev/description: "Séries"
         hosts:
           - host: "sonarr.${SECRET_APEX_DOMAIN}"
             paths:

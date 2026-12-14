@@ -31,7 +31,6 @@ resources:
   - navidrome
   - tailscale
   - flaresolverr
-  - uptime-kuma
   - minio
   - spotdl
   - aiconnect

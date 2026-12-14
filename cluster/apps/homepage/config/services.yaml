@@ -27,8 +27,8 @@
                   value: 0
             Avertissements: *above-zero
     - Disponibilité:
-        href: https://uptime-kuma.${SECRET_APEX_DOMAIN}/
-        icon: uptime-kuma.png
+        href: https://grafana.${SECRET_APEX_DOMAIN}/
+        icon: prometheus.png
         description: Apps et pods
         widget:
           type: prometheusmetric

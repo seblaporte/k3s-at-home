@@ -46,10 +46,6 @@ data:
           policy: 'two_factor'
           subject:
             - 'group:admins'
-        - domain: 'uptime-kuma.${SECRET_APEX_DOMAIN}'
-          policy: 'two_factor'
-          subject:
-            - 'group:admins'
         - domain: 'sonarr.${SECRET_APEX_DOMAIN}'
           policy: 'two_factor'
           subject:

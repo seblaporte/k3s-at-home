@@ -1,0 +1,81 @@
+---
+# Cibles hors cluster : Service sans sélecteur + EndpointSlice vers le Mac mini.
+#   9100 : node_exporter (Mac, et collecteur textfile : frigate-sync, LaunchDaemons)
+#   9712 : GET /api/metrics de Frigate, seul exposé sans authentification
+apiVersion: v1
+kind: Service
+metadata:
+  name: macmini
+  namespace: frigate
+  labels:
+    app.kubernetes.io/name: macmini
+spec:
+  clusterIP: None
+  ports:
+    - name: node
+      port: 9100
+      protocol: TCP
+    - name: frigate
+      port: 9712
+      protocol: TCP
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: macmini
+  namespace: frigate
+  labels:
+    kubernetes.io/service-name: macmini
+    endpointslice.kubernetes.io/managed-by: flux
+addressType: IPv4
+ports:
+  - name: node
+    port: 9100
+    protocol: TCP
+  - name: frigate
+    port: 9712
+    protocol: TCP
+endpoints:
+  - addresses:
+      - "${MACMINI_ADDR}"
+    conditions:
+      ready: true
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: macmini-node
+  namespace: frigate
+spec:
+  jobLabel: app.kubernetes.io/name
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: macmini
+  endpoints:
+    - port: node
+      interval: 30s
+      relabelings:
+        - targetLabel: job
+          replacement: macmini-node
+        - targetLabel: instance
+          replacement: mac-mini
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: frigate
+  namespace: frigate
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: macmini
+  endpoints:
+    - port: frigate
+      path: /api/metrics
+      interval: 30s
+      scrapeTimeout: 10s
+      relabelings:
+        - targetLabel: job
+          replacement: frigate
+        - targetLabel: instance
+          replacement: mac-mini

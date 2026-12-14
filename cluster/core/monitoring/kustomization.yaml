@@ -109,6 +109,7 @@ configMapGenerator:
     namespace: monitoring
     files:
       - dashboards/homelab/memory-requests.json
+      - dashboards/homelab/frigate.json
     options:
       labels:
         grafana_dashboard: "1"

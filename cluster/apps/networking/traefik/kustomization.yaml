@@ -3,9 +3,7 @@ kind: Kustomization
 resources:
   - helm-release.yaml
   - pdb.yaml
-  - tls-store
   - plugins/crowdsec-bouncer.yaml
   - monitoring/servicemonitor.yaml
   - https-redirect.yaml
-  - lan-only-middleware.yaml
   - security-headers.yaml

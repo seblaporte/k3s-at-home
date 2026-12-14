@@ -31,7 +31,7 @@ spec:
             topologyKey: "kubernetes.io/hostname"
     image:
       repository: homeassistant/home-assistant
-      tag: '2026.11.2'
+      tag: '2026.12.2'
       pullPolicy: Always
     controller:
       type: deployment
@@ -81,6 +81,11 @@ spec:
         annotations:
           traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
           cert-manager.io/cluster-issuer: "letsencrypt-production"
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/group: "Domotique"
+          gethomepage.dev/name: "Home Assistant"
+          gethomepage.dev/icon: "home-assistant.png"
+          gethomepage.dev/description: "Domotique"
         hosts:
           - host: "home-assistant.${SECRET_APEX_DOMAIN}"
             paths:
@@ -147,7 +152,7 @@ spec:
     # Git is the only source of truth: local edits are saved as a patch, reported, then overwritten.
     additionalContainers:
       git-sync:
-        image: registry.k8s.io/git-sync/git-sync:v4.8.0
+        image: registry.k8s.io/git-sync/git-sync:v4.8.1
         args:
           - --repo=git@github.com:seblaporte/home-assistant-config.git
           - --ref=main

@@ -23,4 +23,5 @@ resources:
   - rook-ceph-charts.yaml
   - kubereboot-charts.yaml
   - stakater-charts.yaml
+  - tailscale-charts.yaml
   - traefik-charts.yaml

@@ -65,7 +65,7 @@ spec:
           git-sync:
             image:
               repository: registry.k8s.io/git-sync/git-sync
-              tag: v4.8.0
+              tag: v4.8.1
               pullPolicy: IfNotPresent
             args:
               - --repo=git@github.com:seblaporte/home-assistant-config.git
@@ -111,6 +111,12 @@ spec:
           traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
           traefik.ingress.kubernetes.io/router.middlewares: networking-forwardauth-authelia@kubernetescrd
           cert-manager.io/cluster-issuer: "letsencrypt-production"
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/group: "Documentation"
+          gethomepage.dev/name: "Home Assistant (admin)"
+          gethomepage.dev/icon: "home-assistant.png"
+          gethomepage.dev/description: "Specs des packages"
+          gethomepage.dev/pod-selector: "app.kubernetes.io/name=home-assistant-docs"
         hosts:
           - host: "docs-ha.${SECRET_APEX_DOMAIN}"
             paths:
@@ -130,6 +136,12 @@ spec:
           traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
           traefik.ingress.kubernetes.io/router.middlewares: networking-forwardauth-authelia@kubernetescrd
           cert-manager.io/cluster-issuer: "letsencrypt-production"
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/group: "Documentation"
+          gethomepage.dev/name: "Guide de la maison"
+          gethomepage.dev/icon: "mdi-home-heart"
+          gethomepage.dev/description: "Guide pour le foyer"
+          gethomepage.dev/pod-selector: "app.kubernetes.io/name=home-assistant-docs"
         hosts:
           - host: "docs-maison.${SECRET_APEX_DOMAIN}"
             paths:

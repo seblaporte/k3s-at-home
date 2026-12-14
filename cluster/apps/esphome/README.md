@@ -28,8 +28,8 @@ Configurations ESPHome de la maison, source de vérité du tableau de bord ESPHo
 task --list | grep esphome
 task esphome:validate                  # tous les appareils ; DUMMY=1 sans accès au cluster
 task esphome:compile DEVICE=veilleuse-etoile
-task esphome:run DEVICE=veilleuse-etoile IP=192.168.1.43   # compile + OTA
-task esphome:logs DEVICE=veilleuse-etoile IP=192.168.1.43
+task esphome:run DEVICE=veilleuse-etoile IP=192.168.6.43   # compile + OTA
+task esphome:logs DEVICE=veilleuse-etoile IP=192.168.6.43
 task esphome:flash-usb DEVICE=… PORT=/dev/cu.usbserial-…   # 1er flash (esptool hors Docker)
 task esphome:dashboard                 # http://localhost:6052, lecture seule comme sur k3s
 ```
@@ -43,7 +43,9 @@ task esphome:dashboard                 # http://localhost:6052, lecture seule co
   Ajouter une clé : créer l'entrée dans Bitwarden, puis l'ajouter au bloc `data` et au template de
   `external-secret.yaml` (le nom de clé `<clé>` devient `esphome-<clé>` avec `_` remplacé par `-`).
 - **Mac** : `task esphome:secrets` le récupère depuis le Secret du cluster en `secrets.yaml` (ignoré
-  par Git, mode 600) ; les autres tâches le font automatiquement.
+  par Git, mode 600) ; les autres tâches le font automatiquement. Il faut un kubeconfig qui lit les
+  Secrets (sinon `DUMMY=1`, valeurs factices) : depuis une session Claude (compte `claude-agent`),
+  laisser la CI de la PR valider et compiler.
 - **Cluster** : ESO crée le Secret `esphome-secrets`, projeté dans `/config`.
 - **CI** : aucune clé ; `scripts/dummy-secrets.py` génère des valeurs factices pour valider et
   compiler.
@@ -66,9 +68,10 @@ external_components:
       path: /components
 ```
 
-Les secrets d'un nouvel appareil (`<appareil>_api_key`, `<appareil>_ota_password`) s'ajoutent avec
-`sops cluster/apps/esphome/secret.sops.yaml`. Une clé API est un base64 de 32 octets
-(`openssl rand -base64 32`).
+Les secrets d'un nouvel appareil (`<appareil>_api_key`, `<appareil>_ota_password`) s'ajoutent comme
+les autres (voir « Secrets ») : entrées Bitwarden `esphome-<appareil>-api-key` et
+`esphome-<appareil>-ota-password`, créées par l'utilisateur, puis ajoutées à `external-secret.yaml`.
+Une clé API est un base64 de 32 octets (`openssl rand -base64 32`).
 
 ## CI
 
@@ -79,8 +82,8 @@ PR Renovate) ; tout à la demande via « Run workflow ».
 
 ## Déploiement
 
-Flux lit ce dossier, déchiffre `secret.sops.yaml` et applique les objets dans le namespace
-`esphome`. Le volume projeté est mis à jour par le kubelet sans redémarrer le pod. Le tableau de
+Flux lit ce dossier et applique les objets dans le namespace `esphome` ; ESO écrit le Secret
+`esphome-secrets` depuis Bitwarden. Le volume projeté est mis à jour par le kubelet sans redémarrer le pod. Le tableau de
 bord est en lecture seule : on modifie la configuration dans Git, jamais depuis l'interface.
 **Flux ne flashe jamais un appareil** : l'installation reste une action manuelle (bouton
 « Install » du tableau de bord ou `task esphome:run`).

@@ -43,7 +43,7 @@ spec:
           main:
             image:
               repository: linuxserver/transmission
-              tag: "4.1.3"
+              tag: "4.1.4"
               pullPolicy: IfNotPresent
             env:
               TZ: Europe/Paris
@@ -112,6 +112,11 @@ spec:
           traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
           traefik.ingress.kubernetes.io/router.middlewares: networking-forwardauth-authelia@kubernetescrd
           cert-manager.io/cluster-issuer: "letsencrypt-production"
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/group: "Médias"
+          gethomepage.dev/name: "Transmission"
+          gethomepage.dev/icon: "transmission.png"
+          gethomepage.dev/description: "Téléchargements"
         hosts:
           - host: "transmission.${SECRET_APEX_DOMAIN}"
             paths:

@@ -49,6 +49,18 @@ rules:
   - apiGroups: [metrics.k8s.io]
     resources: [nodes, pods]
     verbs: [get, list]
+  # Tailscale operator resources (read only; listed one by one, no wildcard)
+  - apiGroups: [tailscale.com]
+    resources:
+      - connectors
+      - dnsconfigs
+      - peerrelays
+      - proxyclasses
+      - proxygrouppolicies
+      - proxygroups
+      - recorders
+      - tailnets
+    verbs: [get, list, watch]
   # flux reconcile, ExternalSecret force-sync (annotations only, see admission-policy.yaml)
   - apiGroups: [kustomize.toolkit.fluxcd.io]
     resources: [kustomizations]

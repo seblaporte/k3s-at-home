@@ -8,6 +8,7 @@ resources:
   - tydom2mqtt
   - home-assistant
   - home-assistant-docs
+  - homelab-docs
   - unifi
   - teslamate
   - esphome
@@ -28,6 +29,7 @@ resources:
   - scrypted
   - lidarr
   - navidrome
+  - tailscale
   - flaresolverr
   - uptime-kuma
   - minio
@@ -44,4 +46,5 @@ resources:
   - kitchenvault/production
   - kitchenvault/dev
   - go2rtc
+  - homepage
   - frigate

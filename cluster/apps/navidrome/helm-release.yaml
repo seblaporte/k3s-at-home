@@ -52,7 +52,7 @@ spec:
           main:
             image:
               repository: deluan/navidrome
-              tag: "0.64.2"
+              tag: "0.65.0"
               pullPolicy: IfNotPresent
             env:
               ND_LASTFM_ENABLED: true
@@ -84,6 +84,11 @@ spec:
         annotations:
           traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
           cert-manager.io/cluster-issuer: "letsencrypt-production"
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/group: "Médias"
+          gethomepage.dev/name: "Navidrome"
+          gethomepage.dev/icon: "navidrome.png"
+          gethomepage.dev/description: "Streaming musical"
         hosts:
           - host: "navidrome.${SECRET_APEX_DOMAIN}"
             paths:

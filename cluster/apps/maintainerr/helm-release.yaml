@@ -45,7 +45,7 @@ spec:
           main:
             image:
               repository: ghcr.io/maintainerr/maintainerr
-              tag: "3.16.0"
+              tag: "3.29.0"
               pullPolicy: IfNotPresent
             env:
               TZ: Europe/Paris
@@ -84,6 +84,11 @@ spec:
           traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
           traefik.ingress.kubernetes.io/router.middlewares: networking-forwardauth-authelia@kubernetescrd
           cert-manager.io/cluster-issuer: "letsencrypt-production"
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/group: "Médias"
+          gethomepage.dev/name: "Maintainerr"
+          gethomepage.dev/icon: "maintainerr.png"
+          gethomepage.dev/description: "Nettoyage de la médiathèque"
         hosts:
           - host: "maintainerr.${SECRET_APEX_DOMAIN}"
             paths:

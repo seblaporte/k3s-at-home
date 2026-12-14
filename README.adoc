@@ -1,541 +1,64 @@
 = k3s cluster at 🏠
 
-This repository is dedicated to my personal https://k3s.io/[k3s] cluster backed by https://toolkit.fluxcd.io/[Flux], https://toolkit.fluxcd.io/guides/mozilla-sops/[SOPS] and maintained by https://github.com/renovatebot/renovate[Renovate].
+GitOps repository of my home https://k3s.io/[k3s] cluster: Raspberry Pi nodes, applied by https://fluxcd.io/[Flux], kept up to date by https://github.com/renovatebot/renovate[Renovate].
 
 image::doc/k3s-cluster.jpeg[k3s-cluster]
 
+The documentation of the whole homelab (hardware, network boot of the nodes, network, cluster, applications, operations) lives in the documentation site of my private hub repository. This README only describes the repository.
+
 == 📦 Components
 
-* https://github.com/flannel-io/flannel[flannel] - CNI
-* https://github.com/rancher/local-path-provisioner[local-path-provisioner] - default storage class provided by k3s
-* https://toolkit.fluxcd.io/[flux] - GitOps tool for deploying manifests from the `cluster` directory
-* https://metallb.universe.tf/[metallb] - bare metal load balancer
-* https://cert-manager.io/[cert-manager] - SSL certificates - with Cloudflare DNS challenge
-* https://traefik.io[traefik] - ingress controller
-* https://github.com/rancher/system-upgrade-controller[system-upgrade-controller] - upgrade k3s
-* https://github.com/kubereboot/kured[kured] - automatic node reboots when required by the OS
-* https://github.com/kubernetes-sigs/nfs-subdir-external-provisioner[nfs-subdir-external-provisioner] - external cluster storage
-* https://github.com/prometheus/prometheus[Prometheus] - cluster monitoring
-* https://github.com/grafana/loki[Loki] - log management
-* https://grafana.com[Grafana] - single shared instance (`grafana.*`) for cluster monitoring and log management, fully provisioned from ConfigMaps/Secrets
-* https://github.com/aquasecurity/trivy-operator[Trivy Operator] - continuous container image vulnerability scanning (fixable CVEs only), exposed as Prometheus metrics and a Grafana dashboard
+* https://fluxcd.io/[Flux] - GitOps, applies the `cluster` directory
+* https://metallb.universe.tf/[MetalLB] - LoadBalancer IPs on the LAN
+* https://traefik.io[Traefik] - ingress controller, with https://www.authelia.com/[Authelia] (forward auth) and https://www.crowdsec.net/[CrowdSec]
+* https://github.com/cloudflare/cloudflared[cloudflared] - Cloudflare Tunnel for public access, https://tailscale.com/kb/1236/kubernetes-operator[Tailscale operator] for private access
+* https://cert-manager.io/[cert-manager] - Let's Encrypt certificates (Cloudflare DNS-01)
+* https://external-secrets.io/[External Secrets Operator] - secrets from Bitwarden Secrets Manager; https://github.com/getsops/sops[SOPS] only for bootstrap values
+* https://github.com/SynologyOpenSource/synology-csi[Synology CSI] (iSCSI) and https://github.com/kubernetes-sigs/nfs-subdir-external-provisioner[nfs-subdir-external-provisioner] - storage on a Synology NAS
+* https://volsync.readthedocs.io/[VolSync] and https://restic.net/[restic] - backups
+* https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack[kube-prometheus-stack], https://grafana.com[Grafana], https://github.com/grafana/loki[Loki], blackbox exporter - monitoring, alerting and logs
+* https://github.com/aquasecurity/trivy-operator[Trivy Operator] - vulnerability scanning
+* https://github.com/stakater/Reloader[Reloader] - restarts workloads when their Secret or ConfigMap changes
+* https://github.com/rancher/system-upgrade-controller[system-upgrade-controller] and https://github.com/kubereboot/kured[kured] - k3s upgrades and OS reboots
 
-== 🔧 Tools
-
-📍 Required CLI tools on the workstation.
-
-|===
-|Tool | Purpose 
-
-|https://kubernetes.io/docs/tasks/tools/[kubectl]
-|Allows you to run commands against Kubernetes clusters
-
-|https://toolkit.fluxcd.io/[flux]
-|Operator that manages your k8s cluster based on your Git repository
-
-|https://github.com/mozilla/sops[SOPS]
-|Encrypts k8s secrets with GnuPG
-
-|https://gnupg.org/[GnuPG]
-|Encrypts and signs your data
-
-|https://gnupg.org/related_software/pinentry/index.html[pinentry]
-|Allows GnuPG to read passphrases and PIN numbers
-
-|https://github.com/direnv/direnv[direnv]
-|Exports environment variables based on the current working directory
-
-|https://github.com/pre-commit/pre-commit[pre-commit]
-|Runs checks before `git commit`
-
-|https://kustomize.io/[kustomize]
-|Template-free way to customize application configuration
-
-|https://helm.sh/[helm]
-|Manage Kubernetes applications
-
-|===
-
-
-== ⚠️ pre-commit
-
-https://github.com/k8s-at-home/sops-pre-commit[sops-pre-commit] will check that we do not accidentally commit unencrypted secrets.
-
-After installing pre-commit:
-
-```sh
-pre-commit install-hooks
-```
+The nodes and k3s itself are provisioned with Ansible: see https://github.com/seblaporte/k3s-ansible[seblaporte/k3s-ansible].
 
 == 📂 Repository structure
 
-The Git repository contains the following directories under `cluster` and are ordered below by how Flux will apply them.
-
-* The **base** directory is the entrypoint for Flux
-* The **crds** directory contains custom resource definitions (CRD) that need to exist globally in your cluster before anything else
-* The **core** directory (depends on **crds**) contains important infrastructure applications (grouped by namespace) that should never be pruned by Flux
-* The **apps** directory (depends on **core**) is where applications (grouped by namespace) are placed. Flux will prune resources here if they are no longer tracked by Git.
-
-== 🚀 Deployment
-
-=== Installation
-
-This section outlines the installation steps for each machine in the cluster.
-
-Each machine is a Raspberry Pi, which does not have an SD card and boots from the network via an iSCSI target exposed on a Synology NAS.
-
-The instructions ensure that all necessary packages and the operating system are updated to the latest versions to maintain compatibility and performance.
-
-==== System Update
-
-Update the packages and the operating system to ensure everything is up to date.
-
-[source,bash]
-----
-sudo apt update
-sudo apt upgrade -y
-sudo apt dist-upgrade -y
-----
-
-==== Requirements Installation
-
-Install the necessary packages for NFS and iSCSI.
-
-[source,bash]
-----
-sudo apt install -y nfs-common open-iscsi
-----
-
-==== Only for Raspberry Pi 3B
-
-Create an iSCSI configuration file and update the initramfs.
-
-[source,shell]
-----
-sudo touch /etc/iscsi/iscsi.initramfs
-sudo update-initramfs -v -k `uname -r` -c
-ls -lrt /boot/init*
-----
-
-==== iSCSI Configuration
-
-Configure the unique iSCSI ID for each node.
-
-Configure the unique iSCSI ID: `sudo nano /etc/iscsi/initiatorname.iscsi`
-
-- k3s-master : iqn.1993-08.org.debian:01:k3smaster -> iqn.2000-01.com.synology:DiskStation.k3s-master.fcdd91c2425
-- k3s-node-1 : iqn.1993-08.org.debian:01:k3snode1 -> iqn.2000-01.com.synology:DiskStation.k3s-node-1.fcdd91c2425
-- k3s-node-2 : iqn.1993-08.org.debian:01:k3snode2 -> iqn.2000-01.com.synology:DiskStation.k3s-node-2.fcdd91c2425
-- k3s-node-3 : iqn.1993-08.org.debian:01:k3snode3 -> iqn.2000-01.com.synology:DiskStation.k3s-node-3.fcdd91c2425
-- k3s-node-hdw-1 : iqn.1993-08.org.debian:01:k3snodehdw1 -> iqn.2000-01.com.synology:DiskStation.k3s-node-hdw-1.fcdd91c2425
-
-Start the iSCSI service and reload the daemons.
-
-[source,bash]
-----
-sudo /etc/init.d/open-iscsi start
-sudo systemctl daemon-reload
-----
-
-Check the iSCSI targets exposed by the NAS:
-
-[source,bash]
-----
-sudo iscsiadm -m discovery -t sendtargets -p 192.168.1.10
-----
-
-==== Bootloader Update
-
-Update the bootloader via raspi-config.
-
-[source,bash]
-----
-sudo raspi-config
-----
-
-- Advanced Options > Bootloader Version > Latest
-- Advanced Options > Boot Order > Network Boot
-
-Change the bootloader options:
-
-[source,bash]
-----
-sudo -E rpi-eeprom-config --edit
-----
-
-Add TFTP options:
-
-[source,bash]
-----
-TFTP_IP=192.168.1.10
-TFTP_PREFIX=0
-----
-
-==== Copy of /boot to NFS
-
-Extract the last 8 characters of the "Serial" field:
-
-[source,bash]
-----
-sudo cat /proc/cpuinfo
-----
-
-Example:
-
-- **k3s-master** : 8c46f56c
-- **k3s-node-1** : babcec6e
-- **k3s-node-2** : b676264b
-- **k3s-node-3** : 3c7c5abc
-- **k3s-node-hdw-1** : 27a4c40d
-
-Mount the NFS share and copy the contents of /boot.
-
-[source,bash]
-----
-sudo mount -t nfs -o defaults 192.168.1.10:/volume1/rpi-tftpboot /mnt
-sudo mkdir /mnt/<Serial>
-sudo rsync -avhP /boot/firmware/ /mnt/<Serial>
-----
-
-===== Only for Raspberry Pi 3B
-
-Edit `config.txt` on `/mnt` and add this line:
-
-[source,txt]
-----
-initramfs initrd.img-4.4.27-v7+ followkernel
-----
-
-==== Copy of / to iSCSI Target
-
-Example:
-
-[cols="1,1"]
+[cols="1,3"]
 |===
-|Initiator |Target
+|Path |Content
 
-|iqn.1993-08.org.debian:01:k3smaster
-|iqn.2000-01.com.synology:DiskStation.k3s-master.fcdd91c2425
+|`cluster/base`
+|Flux entrypoint: `flux-system`, Helm repositories, the Flux Kustomizations, `cluster-settings` (ConfigMap) and `cluster-secrets` (SOPS)
 
-|iqn.1993-08.org.debian:01:k3snode1
-|iqn.2000-01.com.synology:DiskStation.k3s-node-1.fcdd91c2425
+|`cluster/crds`
+|CRDs needed before anything else (no pruning)
 
-|iqn.1993-08.org.debian:01:k3snode2
-|iqn.2000-01.com.synology:DiskStation.k3s-node-2.fcdd91c2425
+|`cluster/core`
+|Infrastructure components, depends on `crds` (no pruning)
 
-|iqn.1993-08.org.debian:01:k3snode3
-|iqn.2000-01.com.synology:DiskStation.k3s-node-3.fcdd91c2425
+|`cluster/secret-stores`
+|`ClusterSecretStore` `bitwarden` and the ExternalSecrets of `core` components, depends on `core`
 
-|iqn.1993-08.org.debian:01:k3snodehdw1
-|iqn.2000-01.com.synology:DiskStation.k3s-node-hdw-1.fcdd91c2425
+|`cluster/apps`
+|Applications, one directory per app, depends on `core` and `secret-stores` (pruning enabled)
+
+|`network`
+|Router (OpenWRT) and UniFi controller tooling, see `network/README.md`. Not applied by Flux
+
+|`.taskfiles`
+|`task` commands: lint, format, Flux, ESPHome, Grafana dashboards, network
 |===
 
-Authentication configuration:
+== 🔧 Tools
 
-[source,bash]
-----
-sudo iscsiadm -m node -T <Target> \
--p 192.168.1.10 --o update -n node.session.auth.authmethod -v CHAP
-
-sudo iscsiadm -m node -T <Target> \
--p 192.168.1.10 --o update -n node.session.auth.username -v <Username>
-
-sudo iscsiadm -m node -T <Target> \
--p 192.168.1.10 --o update -n node.session.auth.password -v <Password>
-----
-
-Connection:
-
-[source,bash]
-----
-sudo iscsiadm -m node -l -T <Target> -p 192.168.1.10
-----
-
-Check that the iSCSI volume is present:
-
-[source,bash]
-----
-sudo fdisk -l
-----
-
-Create a new file system:
-
-[source,bash]
-----
-sudo mkfs.ext4 /dev/sda
-----
-
-Get the disk UUID:
-
-[source,bash]
-----
-sudo blkid /dev/sda
-----
-
-Example:
-
-- **k3s-master** : d9c6267f-8342-4975-9dcd-47926d7714df
-- **k3s-node-1** : e86be743-9863-4f1c-a611-f4d4d6f1d533
-- **k3s-node-2** : 3cf1513b-dfe8-4f51-8f6d-907997297f52
-- **k3s-node-3** : 0cb65f85-b360-467f-9585-80768b060dd2
-- **k3s-node-hdw-1** : d62966ed-7f98-447b-a66c-dbfd645efdb8
-
-Update the boot command line: `sudo nano /mnt/27a4c40d/cmdline.txt`
-
-[source,bash]
-----
-console=serial0,115200 console=tty1 ip=dhcp root=UUID=<UUID> rootfstype=ext4 elevator=deadline fsck.repair=yes rootwait ISCSI_USERNAME=<Username> ISCSI_PASSWORD=<Password> ISCSI_INITIATOR=<Initiator> ISCSI_TARGET_NAME=<Target> ISCSI_TARGET_IP=192.168.1.10 ISCSI_TARGET_PORT=3260 rw
-----
-
-Mount the target and copy the file system:
-
-[source,bash]
-----
-sudo umount /mnt
-sudo mount -t ext4 -o defaults /dev/sda /mnt
-sudo rsync -avhP --exclude /boot --exclude /proc --exclude /sys --exclude /dev --exclude /mnt / /mnt/
-sudo mkdir /mnt/{dev,proc,sys,boot,mnt}
-----
-
-Update `/etc/fstab` with `sudo nano /mnt/etc/fstab`:
-
-[source,txt]
-----
-UUID=<UUID>                                    /               ext4   defaults           1 1
-192.168.1.10:/volume1/rpi-tftpboot/<Serial>    /boot           nfs    defaults,_netdev   0 0
-----
-
-==== Final
-
-- Reboot: `sudo reboot`
-- Halt: `sudo halt`
-- Remove the SD card
-
-
-=== 🔐 Setting up GnuPG keys
-
-📍 SOPS with GnuPG allows you to encrypt and decrypt secrets.
-
-1) Create a personal GPG key, protected by a password, and export the fingerprint.
+`kubectl`, `flux`, `task`, `kustomize`, `helm`, `sops` and GnuPG, `direnv`, `pre-commit`, `yamllint`, `prettier`, `markdownlint`.
 
 ```sh
-export GPG_TTY=$(tty)
-export PERSONAL_KEY_NAME="First name Last name (location) <email>"
-
-gpg --batch --full-generate-key <<EOF
-Key-Type: 1
-Key-Length: 4096
-Subkey-Type: 1
-Subkey-Length: 4096
-Expire-Date: 0
-Name-Real: ${PERSONAL_KEY_NAME}
-EOF
-
-gpg --list-secret-keys "${PERSONAL_KEY_NAME}"
-# pub   rsa4096 2021-03-11 [SC]
-#       772154FFF783DE317KLCA0EC77149AC618D75581
-# uid           [ultimate] k8s@home (Macbook) <k8s-at-home@gmail.com>
-# sub   rsa4096 2021-03-11 [E]
-
-export PERSONAL_KEY_FP=772154FFF783DE317KLCA0EC77149AC618D75581
+pre-commit install-hooks   # yamllint, sops-pre-commit, gitleaks, kubeconform...
+task --list
+task lint:all
 ```
 
-2) Create a Flux GPG key and export the fingerprint
-
-```sh
-export GPG_TTY=$(tty)
-export FLUX_KEY_NAME="Cluster name (Flux) <email>"
-
-gpg --batch --full-generate-key <<EOF
-%no-protection
-Key-Type: 1
-Key-Length: 4096
-Subkey-Type: 1
-Subkey-Length: 4096
-Expire-Date: 0
-Name-Real: ${FLUX_KEY_NAME}
-EOF
-
-gpg --list-secret-keys "${FLUX_KEY_NAME}"
-# pub   rsa4096 2021-03-11 [SC]
-#       AB675CE4CC64251G3S9AE1DAA88ARRTY2C009E2D
-# uid           [ultimate] Home cluster (Flux) <k8s-at-home@gmail.com>
-# sub   rsa4096 2021-03-11 [E]
-
-export FLUX_KEY_FP=AB675CE4CC64251G3S9AE1DAA88ARRTY2C009E2D
-```
-
-=== ⛵ Installing k3s
-
-See https://github.com/seblaporte/k3s-ansible[seblaporte/k3s-ansible] to install the k3s cluster with https://github.com/ansible/ansible[Ansible].
-
-=== 🔷 GitOps with Flux
-
-1) Verify that Flux can be installed
-
-```sh
-flux --kubeconfig=./.kube/config check --pre
-# ► checking prerequisites
-# ✔ kubectl 1.21.4 >=1.18.0-0
-# ✔ Kubernetes 1.21.4+k3s1 >=1.16.0-0
-# ✔ prerequisites checks passed
-```
-
-2) Pre-create the `flux-system` namespace
-
-```sh
-kubectl create namespace flux-system --dry-run=client -o yaml | kubectl apply -f -
-```
-
-3) Add the Flux GPG key so Flux can decrypt SOPS secrets
-
-```sh
-gpg --export-secret-keys --armor "${FLUX_KEY_FP}" |
-kubectl create secret generic sops-gpg \
-    --namespace=flux-system \
-    --from-file=sops.asc=/dev/stdin
-```
-
-4) Export more environment variables for application configuration
-
-```sh
-source .env
-```
-
-5) Create the required files based on ALL exported environment variables.
-
-```sh
-envsubst < ./tmpl/.sops.yaml > ./.sops.yaml
-envsubst < ./tmpl/cluster-secrets.sops.yaml > ./cluster/base/cluster-secrets.sops.yaml
-envsubst < ./tmpl/cluster-settings.yaml > ./cluster/base/cluster-settings.yaml
-envsubst < ./tmpl/gotk-sync.yaml > ./cluster/base/flux-system/gotk-sync.yaml
-envsubst < ./tmpl/secret.sops.yaml > ./cluster/core/cert-manager/secret.sops.yaml
-```
-
-6) **Verify** that all the above files contain the correct information
-
-7) Encrypt `cluster/cluster-secrets.sops.yaml` and `cert-manager/secret.sops.yaml` with SOPS
-
-```sh
-export GPG_TTY=$(tty)
-sops --encrypt --in-place ./cluster/base/cluster-secrets.sops.yaml
-sops --encrypt --in-place ./cluster/core/cert-manager/secret.sops.yaml
-```
-
-📍 Variables defined in `cluster-secrets.sops.yaml` and `cluster-settings.sops.yaml` will be usable anywhere in your YAML manifests under `./cluster`
-
-8) **Verify** that all the above files are **encrypted** with SOPS
-
-9) Push your changes to git
-
-```sh
-git add -A
-git commit -m "initial commit"
-git push
-```
-
-10) Install Flux
-
-📍 Due to race conditions with Flux CRDs, this command needs to be run twice. There should be no errors on this second run.
-
-```sh
-kubectl apply --kustomize=./cluster/base/flux-system
-# namespace/flux-system configured
-# customresourcedefinition.apiextensions.k8s.io/alerts.notification.toolkit.fluxcd.io created
-# ...
-# unable to recognize "./cluster/base/flux-system": no matches for kind "Kustomization" in version "kustomize.toolkit.fluxcd.io/v1beta1"
-# unable to recognize "./cluster/base/flux-system": no matches for kind "GitRepository" in version "source.toolkit.fluxcd.io/v1beta1"
-# unable to recognize "./cluster/base/flux-system": no matches for kind "HelmRepository" in version "source.toolkit.fluxcd.io/v1beta1"
-# unable to recognize "./cluster/base/flux-system": no matches for kind "HelmRepository" in version "source.toolkit.fluxcd.io/v1beta1"
-# unable to recognize "./cluster/base/flux-system": no matches for kind "HelmRepository" in version "source.toolkit.fluxcd.io/v1beta1"
-# unable to recognize "./cluster/base/flux-system": no matches for kind "HelmRepository" in version "source.toolkit.fluxcd.io/v1beta1"
-```
-
-== 📣 Post installation
-
-=== Verify Flux
-
-```sh
-kubectl get pods -n flux-system
-# NAME                                       READY   STATUS    RESTARTS   AGE
-# helm-controller-5bbd94c75-89sb4            1/1     Running   0          1h
-# kustomize-controller-7b67b6b77d-nqc67      1/1     Running   0          1h
-# notification-controller-7c46575844-k4bvr   1/1     Running   0          1h
-# source-controller-7d6875bcb4-zqw9f         1/1     Running   0          1h
-```
-
-=== VSCode SOPS Extension
-
-https://marketplace.visualstudio.com/items?itemName=signageos.signageos-vscode-sops[VSCode SOPS] is a handy little plugin for those using VSCode.
-
-It will automatically decrypt SOPS secrets when the file is opened in the editor and encrypt them when saving and closing the file.
-
-=== 👉 Debugging
-
-* Manually synchronize Flux with your Git repository
-
-```sh
-flux reconcile source git flux-system
-# ► annotating GitRepository flux-system in flux-system namespace
-# ✔ GitRepository annotated
-# ◎ waiting for GitRepository reconciliation
-# ✔ GitRepository reconciliation completed
-# ✔ fetched revision main/943e4126e74b273ff603aedab89beb7e36be4998
-```
-
-* Show the health of your kustomizations
-
-```sh
-kubectl get kustomization -A
-# NAMESPACE     NAME          READY   STATUS                                                             AGE
-# flux-system   apps          True    Applied revision: main/943e4126e74b273ff603aedab89beb7e36be4998    3d19h
-# flux-system   core          True    Applied revision: main/943e4126e74b273ff603aedab89beb7e36be4998    4d6h
-# flux-system   crds          True    Applied revision: main/943e4126e74b273ff603aedab89beb7e36be4998    4d6h
-# flux-system   flux-system   True    Applied revision: main/943e4126e74b273ff603aedab89beb7e36be4998    4d6h
-```
-
-* Show the health of your main Flux `GitRepository`
-
-```sh
-flux get sources git
-# NAME           READY	MESSAGE                                                            REVISION                                         SUSPENDED
-# flux-system    True 	Fetched revision: main/943e4126e74b273ff603aedab89beb7e36be4998    main/943e4126e74b273ff603aedab89beb7e36be4998    False
-```
-
-* Show the health of your `HelmRelease`s
-
-```sh
-flux get helmrelease -A
-# NAMESPACE   	    NAME                  	READY	MESSAGE                         	REVISION	SUSPENDED
-# cert-manager	    cert-manager          	True 	Release reconciliation succeeded	v1.5.2  	False
-# default        	hajimari                True 	Release reconciliation succeeded	1.1.1   	False
-# networking  	    ingress-nginx       	True 	Release reconciliation succeeded	3.30.0  	False
-```
-
-* Show the health of your `HelmRepository`s
-
-```sh
-flux get sources helm -A
-# NAMESPACE  	NAME                 READY	MESSAGE                                                   	REVISION                                	SUSPENDED
-# flux-system	bitnami-charts       True 	Fetched revision: 0ec3a3335ff991c45735866feb1c0830c4ed85cf	0ec3a3335ff991c45735866feb1c0830c4ed85cf	False
-# flux-system	hajimari-charts      True 	Fetched revision: 1b24af9c5a1e3da91618d597f58f46a57c70dc13	1b24af9c5a1e3da91618d597f58f46a57c70dc13	False
-# flux-system	ingress-nginx-charts True 	Fetched revision: 45669a3117fc93acc09a00e9fb9b4445e8990722	45669a3117fc93acc09a00e9fb9b4445e8990722	False
-# flux-system	jetstack-charts      True 	Fetched revision: 7bad937cc82a012c9ee7d7a472d7bd66b48dc471	7bad937cc82a012c9ee7d7a472d7bd66b48dc471	False
-# flux-system	k8s-at-home-charts   True 	Fetched revision: 1b24af9c5a1e3da91618d597f58f46a57c70dc13	1b24af9c5a1e3da91618d597f58f46a57c70dc13	False
-```
-
-=== 🤖 Automation
-
-* https://www.whitesourcesoftware.com/free-developer-tools/renovate[Renovate] is a very useful tool that creates PRs in this Github repository when Docker images, Helm charts, or anything else that can be tracked has a newer version.
-
-* https://github.com/rancher/system-upgrade-controller[system-upgrade-controller] watches for new k3s releases and upgrades your nodes when new versions are found.
-
-=== Add a taint to a node
-
-```sh
-kubectl taint nodes k3s-node-hdw-1 hardware=true:NoSchedule
-```
-
-```sh
-kubectl label nodes k3s-node-hdw-1 nodetype=hardware-gateway
-```
+`sops-pre-commit` and `gitleaks` check that no unencrypted secret is committed.

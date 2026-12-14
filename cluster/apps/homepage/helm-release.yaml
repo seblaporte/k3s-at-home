@@ -1,0 +1,154 @@
+---
+# Homepage (gethomepage.dev): start page of the homelab, through the Cloudflare tunnel,
+# Authelia (admins, 2FA).
+# Cluster apps appear through gethomepage.dev/* annotations on their Ingress; services outside
+# the cluster and external docs are in config/services.yaml and config/bookmarks.yaml.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: homepage
+  namespace: homepage
+spec:
+  interval: 5m
+  chart:
+    spec:
+      chart: app-template
+      version: 2.2.0
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s-helm-charts
+        namespace: flux-system
+      interval: 15m
+  values:
+    # ServiceAccount from rbac.yaml (no long-lived token Secret)
+    serviceAccount:
+      create: false
+      name: homepage
+    defaultPodOptions:
+      priorityClassName: homelab-low
+      automountServiceAccountToken: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        # makes the /app/config emptyDir writable for Homepage
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/master
+                    operator: NotIn
+                    values:
+                      - "true"
+    controllers:
+      main:
+        annotations:
+          # restart when the configuration changes
+          configmap.reloader.stakater.com/reload: "homepage-config"
+        containers:
+          main:
+            image:
+              repository: ghcr.io/gethomepage/homepage
+              tag: v2.10.0
+              pullPolicy: IfNotPresent
+            # a list keeps MY_POD_IP before its use in $(MY_POD_IP) (a map is sorted by name)
+            env:
+              - name: MY_POD_IP
+                valueFrom:
+                  fieldRef:
+                    fieldPath: status.podIP
+              # public host, kubelet probes (pod IP) and the blackbox Probe (Service name)
+              - name: HOMEPAGE_ALLOWED_HOSTS
+                value: >-
+                  homepage.${SECRET_APEX_DOMAIN},$(MY_POD_IP):3000,homepage.homepage.svc.cluster.local:3000
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/healthcheck
+                    port: 3000
+                  periodSeconds: 30
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/healthcheck
+                    port: 3000
+                  periodSeconds: 10
+            resources:
+              requests:
+                cpu: 20m
+                memory: 128Mi
+              limits:
+                memory: 384Mi
+    service:
+      main:
+        enabled: true
+        controller: main
+        type: ClusterIP
+        ports:
+          http:
+            enabled: true
+            port: 3000
+            protocol: HTTP
+    ingress:
+      main:
+        enabled: true
+        ingressClassName: "traefik"
+        annotations:
+          traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
+          traefik.ingress.kubernetes.io/router.middlewares: networking-forwardauth-authelia@kubernetescrd
+          cert-manager.io/cluster-issuer: "letsencrypt-production"
+        hosts:
+          - host: "homepage.${SECRET_APEX_DOMAIN}"
+            paths:
+              - path: /
+                pathType: Prefix
+                service:
+                  name: main
+                  port: 3000
+        tls:
+          - hosts:
+              - "homepage.${SECRET_APEX_DOMAIN}"
+            secretName: homepage-flat-tls-secret
+    persistence:
+      config:
+        enabled: true
+        type: configMap
+        name: homepage-config
+        globalMounts:
+          - path: /app/config/settings.yaml
+            subPath: settings.yaml
+          - path: /app/config/kubernetes.yaml
+            subPath: kubernetes.yaml
+          - path: /app/config/widgets.yaml
+            subPath: widgets.yaml
+          - path: /app/config/services.yaml
+            subPath: services.yaml
+          - path: /app/config/bookmarks.yaml
+            subPath: bookmarks.yaml
+          - path: /app/config/docker.yaml
+            subPath: docker.yaml
+          - path: /app/config/custom.css
+            subPath: custom.css
+          - path: /app/config/custom.js
+            subPath: custom.js
+      # writable /app/config: Homepage copies there the skeleton files missing from the ConfigMap
+      # (proxmox.yaml...) and writes logs/; without it every API call fails
+      app-config:
+        enabled: true
+        type: emptyDir
+        globalMounts:
+          - path: /app/config

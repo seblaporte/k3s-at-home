@@ -4,7 +4,7 @@ metadata:
   name: home-assistant-db-backup
   namespace: restic
 spec:
-  schedule: "0 1 * * 5" # Tous les vendredi à 01h00 UTC
+  schedule: "0 1 * * 5" # Tous les vendredi à 01h00, heure de Paris
   jobTemplate:
     spec:
       ttlSecondsAfterFinished: 86400

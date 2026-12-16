@@ -1,7 +1,8 @@
 ---
 # Source: https://github.com/SynologyOpenSource/synology-csi/blob/v1.1.3/deploy/kubernetes/v1.20/snapshotter/snapshotter.yaml
-# Pinned to v1.1.3 to match the synology-csi-controller/node version already running on the cluster
-# (deployed out-of-band, see https://github.com/seblaporte/k3s-at-home/issues/1008).
+# Manifest taken from v1.1.3, the synology-csi-controller/node version running on the cluster
+# (deployed out-of-band, see https://github.com/seblaporte/k3s-at-home/issues/1008). The csi-plugin
+# image of this StatefulSet is managed by Renovate and runs v1.3.1, newer than the controller/node.
 # Additive only: a dedicated StatefulSet + csi-plugin instance for snapshot RPCs, reusing the
 # existing client-info-secret. Does not modify the existing controller/node DaemonSet.
 # csi-snapshotter sidecar bumped from Synology's pinned v4.2.1 (2021) to v8.4.0 to match the

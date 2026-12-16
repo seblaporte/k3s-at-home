@@ -4,7 +4,7 @@ metadata:
   name: k3s-db-backup
   namespace: restic
 spec:
-  schedule: "0 3 * * 5" # Tous les vendredi à 02h00 UTC
+  schedule: "0 3 * * 5" # Tous les vendredi à 03h00, heure de Paris
   jobTemplate:
     spec:
       ttlSecondsAfterFinished: 86400

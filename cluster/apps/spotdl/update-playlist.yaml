@@ -4,7 +4,7 @@ metadata:
   name: spotdl-update-playlist
   namespace: spotdl
 spec:
-  schedule: "30 1 * * *" # Tous les jours à 01h30 UTC
+  schedule: "30 1 * * *" # Tous les jours à 01h30, heure de Paris
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 1
   jobTemplate:

@@ -5,7 +5,7 @@ metadata:
   name: restic-prune
   namespace: restic
 spec:
-  schedule: "0 4 * * 6" # Tous les samedi à 04h00 UTC
+  schedule: "0 4 * * 6" # Tous les samedi à 04h00, heure de Paris
   jobTemplate:
     spec:
       ttlSecondsAfterFinished: 86400

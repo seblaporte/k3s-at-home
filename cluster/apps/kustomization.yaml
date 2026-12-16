@@ -33,7 +33,7 @@ resources:
   - flaresolverr
   - minio
   - spotdl
-  - aiconnect
+  - airconnect
   - memos
   - tesla-fleet
   - music-assistant

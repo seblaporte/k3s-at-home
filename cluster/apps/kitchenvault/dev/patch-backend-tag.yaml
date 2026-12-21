@@ -11,4 +11,4 @@ spec:
           main:
             image:
               # renovate: datasource=docker depName=ghcr.io/seblaporte/kitchenvault
-              tag: "2026.9.2-rc.2"
+              tag: "dev@sha256:e94d3e2b532442d55157044b8e0bf813a1ab37d98b503243a15b51d6ef75d46f"

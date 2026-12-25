@@ -21,7 +21,7 @@ spec:
     priorityClassName: homelab-critical
     image:
       repository: adguard/adguardhome
-      tag: "v1.0.2"
+      tag: "v1.0.3"
     affinity:
       nodeAffinity:
         requiredDuringSchedulingIgnoredDuringExecution:

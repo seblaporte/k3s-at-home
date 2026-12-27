@@ -168,12 +168,18 @@ checks() {
     && echo "  ok  DNS routeur" || { echo "  KO  DNS routeur"; ok=0; }
   r 'ping -c1 -W2 1.1.1.1 >/dev/null' && echo "  ok  Internet (routeur)" || { echo "  KO  Internet"; ok=0; }
   if [ "${1:-}" = dns ]; then
-    r 'netstat -lnu 2>/dev/null | grep -q "127.0.0.1:5053 "' \
-      && echo "  ok  https-dns-proxy à l'écoute" || { echo "  KO  https-dns-proxy à l'écoute"; ok=0; }
+    if r 'netstat -lnu 2>/dev/null | grep "127.0.0.1:5053 " >/dev/null'; then
+      echo "  ok  https-dns-proxy à l'écoute"
+    else
+      echo "  KO  https-dns-proxy à l'écoute"; ok=0
+    fi
     # 192.0.2.1 (TEST-NET-1) ne répond pas : seule la redirection du routeur répond.
     # Valable depuis un VLAN intercepté (1 ou 3).
-    dig +short +time=2 +tries=1 @192.0.2.1 one.one.one.one | grep -q . \
-      && echo "  ok  DNS forcé (réponse pour 192.0.2.1)" || { echo "  KO  DNS forcé"; ok=0; }
+    if [ -n "$(dig +short +time=2 +tries=1 @192.0.2.1 one.one.one.one || true)" ]; then
+      echo "  ok  DNS forcé (réponse pour 192.0.2.1)"
+    else
+      echo "  KO  DNS forcé"; ok=0
+    fi
   fi
   [ "$ok" = 1 ]
 }

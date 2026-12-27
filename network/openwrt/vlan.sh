@@ -6,7 +6,7 @@
 #   vlan.sh plan   <étape>      modifications prévues sur le routeur, sans rien appliquer
 #   vlan.sh apply  <étape>      sauvegarde, application, retour automatique sans confirmation
 #   vlan.sh backup              sauvegarde sysupgrade -b vers $BACKUP_DIR
-#   vlan.sh status              sections vlan_*, services RADIUS et Avahi
+#   vlan.sh status              sections vlan_* et dns_*, services RADIUS, Avahi, DoH
 #
 # Variables : ROUTER (hôte SSH, défaut openwrt), CONFIRM_TIMEOUT (défaut 180 s),
 # BACKUP_DIR (défaut ~/Backups/openwrt, hors du dépôt : la sauvegarde contient les clés
@@ -144,7 +144,7 @@ sinon câble sur le port de secours, ou restauration de la sauvegarde ci-dessus.
   esac
 
   echo "=== Appliqué. Contrôles depuis le Mac :"
-  checks || true
+  checks "$step" || true
   echo
   ok=""
   read -r -p "Tout fonctionne ? Confirmer (o) ou revenir en arrière (n) [o/N] " ok || true
@@ -167,14 +167,29 @@ checks() {
   dig +short +time=2 +tries=1 @192.168.1.1 one.one.one.one | grep -q . \
     && echo "  ok  DNS routeur" || { echo "  KO  DNS routeur"; ok=0; }
   r 'ping -c1 -W2 1.1.1.1 >/dev/null' && echo "  ok  Internet (routeur)" || { echo "  KO  Internet"; ok=0; }
+  if [ "${1:-}" = dns ]; then
+    if r 'netstat -lnu 2>/dev/null | grep "127.0.0.1:5053 " >/dev/null'; then
+      echo "  ok  https-dns-proxy à l'écoute"
+    else
+      echo "  KO  https-dns-proxy à l'écoute"; ok=0
+    fi
+    # 192.0.2.1 (TEST-NET-1) ne répond pas : seule la redirection du routeur répond.
+    # Valable depuis un VLAN intercepté (1 ou 3).
+    if [ -n "$(dig +short +time=2 +tries=1 @192.0.2.1 one.one.one.one || true)" ]; then
+      echo "  ok  DNS forcé (réponse pour 192.0.2.1)"
+    else
+      echo "  KO  DNS forcé"; ok=0
+    fi
+  fi
   [ "$ok" = 1 ]
 }
 
 cmd_status() {
   r 'uci -X show network | grep -E "^network\.(vlan_|multimedia|security|iot|car|home)"
-     uci -X show firewall | grep -E "^firewall\.vlan_[a-z0-9_]*=" | sed "s/=.*//" | tr "\n" " "; echo
+     uci -X show firewall | grep -E "^firewall\.(vlan|dns)_[a-z0-9_]*=" | sed "s/=.*//" | tr "\n" " "; echo
+     echo "dnsmasq : noresolv=$(uci -q get dhcp.@dnsmasq[0].noresolv), server=$(uci -q get dhcp.@dnsmasq[0].server)"
      uci -X show dhcp | grep -c "^dhcp\.vlan_h" | sed "s/^/réservations vlan_ : /"
-     for s in radiusd avahi-daemon; do
+     for s in radiusd avahi-daemon https-dns-proxy; do
        [ -x /etc/init.d/$s ] || { echo "$s : absent"; continue; }
        /etc/init.d/$s enabled && e=activé || e=désactivé
        pidof ${s%-daemon} >/dev/null && p=démarré || p=arrêté

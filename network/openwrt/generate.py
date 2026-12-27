@@ -13,9 +13,9 @@ Le script produit (sh BusyBox) accepte les sous-commandes :
   reload    recharge les services concernés
 Le commit uci et le retour arrière sont faits par guard.sh.
 
-Toutes les sections créées sont nommées et préfixées par "vlan_" (ou portent le nom
-de l'interface) : chaque exécution les supprime puis les recrée, l'étape est donc
-rejouable. Les sections existantes (guest, VPN, pbr…) ne sont touchées que là où le
+Toutes les sections créées sont nommées et préfixées par "vlan_" (étape dns : "dns_")
+ou portent le nom de l'interface : chaque exécution les supprime puis les recrée,
+l'étape est donc rejouable. Les sections existantes (guest, VPN, pbr…) ne sont touchées que là où le
 plan le prévoit.
 """
 
@@ -37,6 +37,7 @@ STEPS = {
     "mdns": "Relais mDNS Avahi (installe avahi-nodbus-daemon)",
     "radius": "FreeRADIUS : liste MAC → VLAN, service activé et démarré",
     "cleanup": "Nettoyage : pool DHCP du VLAN 1 en .150–.250, réservation obsolète",
+    "dns": "DNS : Cloudflare en DoH (https-dns-proxy), DNS forcé, DNS du VLAN 2",
 }
 NEEDS_DEVICES = {"vlans", "dhcp", "radius"}
 
@@ -45,6 +46,7 @@ MAC_RE = re.compile(r"^([0-9a-f]{2}:){5}[0-9a-f]{2}$")
 
 AUTHORIZE = "/etc/freeradius3/mods-config/files/authorize"
 AVAHI_CONF = "/etc/avahi/avahi-daemon.conf"
+DOH_CONF = "/etc/config/https-dns-proxy"
 
 
 def q(value):
@@ -112,9 +114,9 @@ find_sec() {{
   done
 }}
 
-# Supprime les sections créées par ce script (préfixe vlan_)
+# Supprime les sections nommées d'un préfixe (défaut vlan_), créées par ce script
 drop_vlan_sections() {{
-  for s in $(uci -X show "$1" | sed -n "s/^$1\\.\\(vlan_[a-z0-9_]*\\)=.*/\\1/p"); do
+  for s in $(uci -X show "$1" | sed -n "s/^$1\\.\\(${{2:-vlan_}}[a-z0-9_]*\\)=.*/\\1/p"); do
     uci delete "$1.$s"
   done
 }}
@@ -403,6 +405,97 @@ def cleanup(s):
     s.reload.append("/etc/init.d/dnsmasq restart")
 
 
+def dns(s, plan):
+    d = plan["dns"]
+    port = int(d["listen_port"])
+    s.stage.append(
+        '[ -x /sbin/fw4 ] || { echo "fw4 absent : redirections IPv6 impossibles" >&2; exit 1; }'
+    )
+
+    # --- https-dns-proxy : une instance Cloudflare. force_dns=0 (le DNS forcé est fait
+    # ci-dessous, par zone) et dnsmasq_config_update='-' : le paquet ne touche ni dnsmasq
+    # ni le pare-feu. Fichier complet : la config n'existe pas avant l'installation.
+    s.file(DOH_CONF, f"""# Généré par network/openwrt/generate.py (étape dns)
+config main 'config'
+\toption dnsmasq_config_update '-'
+\toption force_dns '0'
+\toption canary_domains_icloud '0'
+\toption canary_domains_mozilla '0'
+\toption procd_trigger_wan6 '0'
+
+config https-dns-proxy 'cloudflare'
+\toption resolver_url '{d["doh_url"]}'
+\toption bootstrap_dns '{",".join(d["bootstrap"])}'
+\toption listen_addr '127.0.0.1'
+\toption listen_port '{port}'
+""")
+    s.services.append("https-dns-proxy")
+    # Paquet installé à l'application seulement. La config est posée avant (opkg garde
+    # un fichier de config existant, et le service démarre dès l'installation), puis
+    # reposée après au cas où opkg l'aurait remplacée.
+    cp = s.install[-1]
+    s.install.append(
+        "if ! opkg list-installed | grep -q '^https-dns-proxy '; then\n"
+        "  opkg update >/dev/null && opkg install https-dns-proxy\n"
+        "fi"
+    )
+    s.install += [cp, "/etc/init.d/https-dns-proxy enable"]
+
+    # --- dnsmasq : le proxy seul, sans resolv.conf (DNS du FAI). Domaine canari de
+    # Firefox en NXDOMAIN : il n'active pas son propre DoH.
+    s.set("dhcp.@dnsmasq[0].noresolv", "1")
+    s.stage.append("uci -q delete dhcp.@dnsmasq[0].server || true")
+    s.add_list("dhcp.@dnsmasq[0].server", f"127.0.0.1#{port}")
+    s.add_list("dhcp.@dnsmasq[0].server", "/use-application-dns.net/")
+    # DNS du FAI ignorés aussi à la source. Pas de rechargement du réseau (coupure du
+    # WAN) : sans effet tant que noresolv=1, pris en compte à la prochaine reconnexion.
+    for iface in ("wan", "wan6"):
+        s.set(f"network.{iface}.peerdns", "0")
+
+    # --- VLAN 2 (guest) : DNS public, joint par le VPN commercial. Refus si une règle
+    # pbr vise l'ancien DNS : le routage par le VPN en dépendrait.
+    s.stage.append(
+        "if uci -q show pbr | grep -q '8\\.8\\.8\\.8'; then\n"
+        '  echo "une règle pbr mentionne 8.8.8.8 : à adapter avant de changer le DNS du VLAN 2" >&2; exit 1\n'
+        "fi\n"
+        "GD=$(find_sec dhcp dhcp interface guest)\n"
+        '[ -n "$GD" ] || { echo "section DHCP du VLAN guest introuvable" >&2; exit 1; }\n'
+        'for O in $(uci -q get dhcp.$GD.dhcp_option); do\n'
+        '  case "$O" in 6,*) uci del_list dhcp.$GD.dhcp_option="$O" ;; esac\n'
+        "done"
+    )
+    s.add_list("dhcp.$GD.dhcp_option", f"6,{d['guest']}")
+
+    # --- pare-feu : DNS forcé et DoT rejeté (sections dns_*, hors du nettoyage vlan_)
+    s.stage.append("drop_vlan_sections firewall dns_")
+    excepts = d.get("intercept_except") or {}
+    for zone in d["intercept"]:
+        z, common = sec(zone), dict(src=zone, src_dport="53", proto="tcp udp",
+                                    target="DNAT")
+        ex = excepts.get(zone) or []
+        if len(ex) > 1:
+            sys.exit(f"dns.intercept_except.{zone} : une seule destination exclue par zone")
+        if not ex:
+            s.section("firewall", f"dns_int_{z}", "redirect", name=f"DNS forcé {zone}",
+                      family="any", **common)
+            continue
+        # Une adresse IPv4 limiterait la règle à l'IPv4 : règle IPv6 séparée
+        s.section("firewall", f"dns_int_{z}", "redirect", name=f"DNS forcé {zone}",
+                  family="ipv4", src_dip="!" + ex[0], **common)
+        s.section("firewall", f"dns_int6_{z}", "redirect",
+                  name=f"DNS forcé {zone} IPv6", family="ipv6", **common)
+    for zone in d["block_dot"]:
+        s.section("firewall", f"dns_dot_{sec(zone)}", "rule",
+                  name=f"DoT rejeté {zone}", src=zone, dest="wan",
+                  proto=["tcp", "udp"], dest_port="853", target="REJECT")
+
+    s.reload += [
+        "/etc/init.d/https-dns-proxy restart",
+        "/etc/init.d/dnsmasq restart",
+        "/etc/init.d/firewall reload",
+    ]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("step", choices=STEPS)
@@ -430,6 +523,8 @@ def main():
         radius(s, devices)
     elif args.step == "cleanup":
         cleanup(s)
+    elif args.step == "dns":
+        dns(s, plan)
     sys.stdout.write(s.render(args.step))
 
 

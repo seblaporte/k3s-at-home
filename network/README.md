@@ -44,7 +44,7 @@ Sans `task` : `network/openwrt/vlan.sh <commande> <étape>`.
   routeur ne répond plus, la configuration précédente est restaurée seule.
 - La sauvegarde `sysupgrade -b` reste hors du dépôt : elle contient les clés WireGuard.
 - `vlan.sh show` affiche le script généré avec les MAC : ne pas coller sa sortie ailleurs.
-- Les étapes sont rejouables : chacune supprime puis recrée ses propres sections (`vlan_*`).
+- Les étapes sont rejouables : chacune supprime puis recrée ses propres sections (`vlan_*`, `dns_*` pour l'étape `dns`).
 
 Test hors ligne, sans le vrai fichier d'appareils :
 

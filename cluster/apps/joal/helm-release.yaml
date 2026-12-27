@@ -34,6 +34,30 @@ spec:
                       - "true"
     controllers:
       main:
+        initContainers:
+          # JOAL archives a torrent after 5 failed announces in a row, retried every 5s at startup:
+          # starting before DNS and Internet are up archives every torrent. Wait for the network first.
+          wait-network:
+            image:
+              repository: public.ecr.aws/docker/library/busybox
+              tag: latest@sha256:1487d0af5f52b4ba31c7e465126ee2123fe3f2305d638e7827681e7cf6c83d5e
+              pullPolicy: IfNotPresent
+            command:
+              - "/bin/sh"
+              - "-c"
+              - |
+                until wget -q -T 5 -O /dev/null http://checkip.amazonaws.com; do
+                  echo "Network not ready, retrying in 10s"
+                  sleep 10
+                done
+                echo "Network ready"
+            resources:
+              requests:
+                memory: 8Mi
+                cpu: 5m
+              limits:
+                memory: 32Mi
+                cpu: 50m
         containers:
           main:
             image:

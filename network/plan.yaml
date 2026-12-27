@@ -4,9 +4,27 @@
 # Lu par openwrt/generate.py, qui en tire les commandes uci de chaque étape.
 
 # DNS AdGuard, distribué en premier par le DHCP des seuls VLAN marqués « adguard: true ».
-# Les autres VLAN, VLAN 1 compris, reçoivent le routeur du VLAN (dnsmasq, résolveurs
-# du FAI, sans filtrage).
+# Les autres VLAN, VLAN 1 compris, reçoivent le routeur du VLAN (dnsmasq, sans filtrage,
+# qui résout par Cloudflare en DoH : voir « dns »).
 adguard: 192.168.1.23
+
+# Résolution du routeur et DNS forcé (étape « dns »). dnsmasq ne transmet qu'à
+# https-dns-proxy (127.0.0.1:5053), sans secours en clair : rien ne part chez le FAI.
+dns:
+  doh_url: https://cloudflare-dns.com/dns-query
+  bootstrap: [1.1.1.1, 1.0.0.1]
+  listen_port: 5053
+  # Option DHCP 6 du VLAN 2 (guest), joint par le VPN commercial
+  guest: 1.1.1.1
+  # Zones dont les requêtes DNS (port 53) vers une autre destination sont redirigées
+  # vers le routeur ; destinations IPv4 exclues par zone : AdGuard pour le VLAN 3,
+  # 1.1.1.1 pour le VLAN 1 (cert-manager y vérifie les DNS-01 sans cache intermédiaire)
+  intercept: [lan, home, multimedia, security, iot, car]
+  intercept_except:
+    lan: [1.1.1.1]
+    home: [192.168.1.23]
+  # Zones dont le DNS-over-TLS sortant (853) est rejeté
+  block_dot: [multimedia, security, iot, car]
 
 # Nœuds k3s : IP source des services en hostNetwork (Home Assistant, Music Assistant…)
 k3s_nodes:

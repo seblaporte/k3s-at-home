@@ -59,18 +59,9 @@ spec:
                 spec:
                   exec:
                     command:
-                      - python3
+                      - /bin/sh
                       - -c
-                      - |
-                        import sys
-                        def established(path):
-                            try:
-                                with open(path) as f:
-                                    rows = f.readlines()[1:]
-                            except OSError:
-                                return False
-                            return any(r.split()[2].endswith(':01BB') and r.split()[3] == '01' for r in rows)
-                        sys.exit(0 if established('/proc/net/tcp') or established('/proc/net/tcp6') else 1)
+                      - netstat -tnW | grep -q ':443 .*ESTABLISHED'
                   initialDelaySeconds: 60
                   periodSeconds: 30
                   timeoutSeconds: 5

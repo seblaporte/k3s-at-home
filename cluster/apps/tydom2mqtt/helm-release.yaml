@@ -47,6 +47,29 @@ spec:
               TYDOM_IP: ${SECRET_TYDOM_IP}
               MQTT_HOST: ${SVC_MOSQUITTO_ADDR}
               MQTT_PORT: "1883"
+            probes:
+              # Upstream main.py lets the Tydom listener task die on an
+              # unexpected OSError (e.g. "Host is unreachable" after a network
+              # outage) while the MQTT client keeps the process alive. Restart
+              # the container when no connection to the Tydom gateway (TCP 443)
+              # is ESTABLISHED.
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command:
+                      - /bin/sh
+                      - -c
+                      - netstat -tnW | grep -q ':443 .*ESTABLISHED'
+                  initialDelaySeconds: 60
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 4
+              readiness:
+                enabled: false
+              startup:
+                enabled: false
             resources:
               requests:
                 memory: 80Mi

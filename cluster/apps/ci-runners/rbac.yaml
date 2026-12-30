@@ -1,0 +1,39 @@
+---
+# Identity of every runner pod (all scale sets of this namespace). Its only right: reach the shared
+# buildkitd through the Kubernetes API (`kube-pod://buildkitd-0`, i.e. `kubectl exec ... buildctl
+# dial-stdio`), so buildkitd needs no Service, no open port and no TLS certificates.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ci-runner
+  namespace: ci-runners
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: buildkitd-client
+  namespace: ci-runners
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    resourceNames: ["buildkitd-0"]
+    verbs: ["get"]
+  # `get` is used by the WebSocket exec protocol, `create` by SPDY
+  - apiGroups: [""]
+    resources: ["pods/exec"]
+    resourceNames: ["buildkitd-0"]
+    verbs: ["get", "create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: buildkitd-client
+  namespace: ci-runners
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: buildkitd-client
+subjects:
+  - kind: ServiceAccount
+    name: ci-runner
+    namespace: ci-runners

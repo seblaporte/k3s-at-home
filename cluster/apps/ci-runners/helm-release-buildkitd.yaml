@@ -1,0 +1,94 @@
+---
+# Shared rootless BuildKit daemon for every runner scale set. Reached only through the Kubernetes API
+# (`docker buildx create --driver remote kube-pod://buildkitd-0?namespace=ci-runners`, RBAC in
+# rbac.yaml): no Service, no TCP listener. Its build cache lives on a dedicated volume and is pruned
+# by BuildKit's default GC policy, sized from that volume (at most 80 % of it).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: buildkitd
+  namespace: ci-runners
+spec:
+  interval: 5m
+  chart:
+    spec:
+      chart: app-template
+      version: 2.2.0
+      sourceRef:
+        kind: HelmRepository
+        name: bjw-s-helm-charts
+        namespace: flux-system
+      interval: 15m
+  values:
+    defaultPodOptions:
+      priorityClassName: homelab-low
+      automountServiceAccountToken: false
+      # Fresh volumes are owned by root: let the rootless user (1000) write its cache
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/master
+                    operator: NotIn
+                    values:
+                      - "true"
+    controllers:
+      main:
+        type: statefulset
+        statefulset:
+          volumeClaimTemplates:
+            - name: cache
+              accessMode: ReadWriteOnce
+              size: 20Gi
+              storageClass: synology-iscsi-storage
+              globalMounts:
+                - path: /home/user/.local/share/buildkit
+        containers:
+          main:
+            image:
+              repository: moby/buildkit
+              tag: v0.35.2-rootless
+            args:
+              # Kubernetes has no equivalent of `systempaths=unconfined` (see BuildKit docs/rootless.md)
+              - --oci-worker-no-process-sandbox
+            securityContext:
+              runAsUser: 1000
+              runAsGroup: 1000
+              seccompProfile:
+                type: Unconfined
+              appArmorProfile:
+                type: Unconfined
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command: ["buildctl", "debug", "workers"]
+                  initialDelaySeconds: 5
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command: ["buildctl", "debug", "workers"]
+                  initialDelaySeconds: 5
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+              startup:
+                enabled: false
+            resources:
+              requests:
+                cpu: 50m
+                memory: 128Mi
+              limits:
+                memory: 2Gi
+    service:
+      main:
+        enabled: false

@@ -25,7 +25,8 @@ spec:
     runnerScaleSetName: home-assistant-config
     githubConfigSecret: ci-runners-github-app
     minRunners: 0
-    maxRunners: 1
+    # 0 until the runner sizing is fixed: a job saturated k3s-node-4 (seblaporte/homelab#153)
+    maxRunners: 0
     controllerServiceAccount:
       namespace: arc-systems
       name: arc-controller
@@ -79,5 +80,7 @@ spec:
               requests:
                 cpu: 100m
                 memory: 512Mi
+              # Hard caps: a job must be OOM-killed or throttled, never starve the node and its kubelet
               limits:
-                memory: 3Gi
+                cpu: "2"
+                memory: 1536Mi

@@ -88,7 +88,8 @@ spec:
                 cpu: 50m
                 memory: 128Mi
               limits:
-                memory: 2Gi
+                cpu: "2"
+                memory: 1536Mi
     service:
       main:
         enabled: false

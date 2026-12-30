@@ -1,0 +1,83 @@
+---
+# Runner scale set of the home-assistant-config repository (workflows use
+# `runs-on: home-assistant-config`): Home Assistant test suite and documentation builds.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: runners-home-assistant-config
+  namespace: ci-runners
+spec:
+  interval: 5m
+  dependsOn:
+    - name: arc
+      namespace: arc-systems
+  chart:
+    spec:
+      chart: gha-runner-scale-set
+      version: 0.15.1
+      sourceRef:
+        kind: HelmRepository
+        name: actions-runner-controller-charts
+        namespace: flux-system
+      interval: 15m
+  values:
+    githubConfigUrl: https://github.com/seblaporte/home-assistant-config
+    runnerScaleSetName: home-assistant-config
+    githubConfigSecret: ci-runners-github-app
+    minRunners: 0
+    maxRunners: 1
+    controllerServiceAccount:
+      namespace: arc-systems
+      name: arc-controller
+    listenerTemplate:
+      spec:
+        priorityClassName: homelab-low
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: node-role.kubernetes.io/master
+                      operator: NotIn
+                      values:
+                        - "true"
+        containers:
+          - name: listener
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
+    template:
+      spec:
+        serviceAccountName: ci-runner
+        priorityClassName: homelab-low
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: node-role.kubernetes.io/master
+                      operator: NotIn
+                      values:
+                        - "true"
+            # The node with the most memory left
+            preferredDuringSchedulingIgnoredDuringExecution:
+              - weight: 50
+                preference:
+                  matchExpressions:
+                    - key: kubernetes.io/hostname
+                      operator: In
+                      values:
+                        - k3s-node-4
+        containers:
+          - name: runner
+            image: ghcr.io/actions/actions-runner:2.339.1
+            command: ["/home/runner/run.sh"]
+            resources:
+              requests:
+                cpu: 100m
+                memory: 512Mi
+              limits:
+                memory: 3Gi

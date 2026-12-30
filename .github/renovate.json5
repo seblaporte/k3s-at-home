@@ -89,6 +89,14 @@
       ],
     },
     {
+      // ARC controller and scale sets must run the same chart version
+      groupName: 'actions-runner-controller',
+      matchPackageNames: [
+        'gha-runner-scale-set-controller',
+        'gha-runner-scale-set',
+      ],
+    },
+    {
       groupName: 'traefik',
       matchPackageNames: [
         'traefik',

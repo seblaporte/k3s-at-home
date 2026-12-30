@@ -19,3 +19,4 @@ resources:
   - synology-csi
   - synology-csi-snapshotter
   - volsync
+  - actions-runner-controller

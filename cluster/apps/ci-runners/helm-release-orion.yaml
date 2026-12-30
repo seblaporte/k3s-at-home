@@ -30,8 +30,7 @@ spec:
     runnerScaleSetName: orion
     githubConfigSecret: ci-runners-github-app
     minRunners: 0
-    # 0 until the runner sizing is fixed: a job saturated k3s-node-4 (seblaporte/homelab#153)
-    maxRunners: 0
+    maxRunners: 1
     controllerServiceAccount:
       namespace: arc-systems
       name: arc-controller
@@ -82,9 +81,11 @@ spec:
             image: ghcr.io/actions/actions-runner:2.339.1
             command: ["/home/runner/run.sh"]
             resources:
+              # Requests close to the real peak (about 1.2Gi for the site build): the scheduler only
+              # places the runner on a node that really has that much memory left
               requests:
                 cpu: 100m
-                memory: 512Mi
+                memory: 1Gi
               # Hard caps: a job must be OOM-killed or throttled, never starve the node and its kubelet
               limits:
                 cpu: "2"

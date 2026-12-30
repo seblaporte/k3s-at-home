@@ -7,3 +7,4 @@ resources:
   - helm-release-buildkitd.yaml
   - external-secret-orion.yaml
   - helm-release-orion.yaml
+  - helm-release-home-assistant-config.yaml
